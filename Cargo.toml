@@ -47,7 +47,7 @@ syn = { version = "3", features = ["full"] }
 thiserror = "2"
 toml_edit = "0.25"
 tracing = "0.1"
-wgpu = "30"
+wgpu = "31"
 
 [workspace.dependencies.windows-sys]
 version = "0.61"
