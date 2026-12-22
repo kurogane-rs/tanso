@@ -822,8 +822,8 @@ impl ResourceManager {
             return;
         }
 
-        // Insert before the first entry with a higher `order` value.
-        let index = self.providers.partition_point(|entry| entry.order < order);
+        // Insert after every entry with a lower or equal `order` value.
+        let index = insertion_index(&self.providers, order);
         self.providers.insert(index, provider_entry);
     }
 
@@ -1152,4 +1152,37 @@ pub fn get_file_relative_path(
         base_path.push(segment)
     }
     Some(base_path)
+}
+
+/// Returns where a provider of `order` goes among `providers`. It goes after every provider
+/// whose `order` is not higher, so providers sharing an `order` keep the order they were added.
+fn insertion_index(providers: &VecDeque<ProviderEntry>, order: i32) -> usize {
+    providers.partition_point(|entry| entry.order <= order)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entries(orders: &[i32]) -> VecDeque<ProviderEntry> {
+        orders
+            .iter()
+            .map(|&order| ProviderEntry {
+                order,
+                ..Default::default()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn equal_orders_keep_the_order_added() {
+        assert_eq!(insertion_index(&entries(&[0, 5, 5, 9]), 5), 3);
+    }
+
+    #[test]
+    fn orders_stay_ascending() {
+        assert_eq!(insertion_index(&entries(&[0, 5, 9]), -1), 0);
+        assert_eq!(insertion_index(&entries(&[0, 5, 9]), 7), 2);
+        assert_eq!(insertion_index(&entries(&[0, 5, 9]), 10), 3);
+    }
 }
