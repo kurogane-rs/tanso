@@ -1,4 +1,4 @@
-//! Implementation of the ResourceHandler class for reading from a Stream.
+//! `ResourceHandler` reading from a stream.
 use crate::*;
 
 wrap_resource_handler! {
@@ -28,7 +28,7 @@ wrap_resource_handler! {
                 "open must not be called on the IO thread"
             );
 
-            // Continue the request immediately.
+            // Continue the request immediately
             *handle_request = 1;
 
             1
@@ -83,7 +83,7 @@ wrap_resource_handler! {
                 return 1;
             };
 
-            // Read until the buffer is full or until read() returns 0 to indicate no more data.
+            // Read until the buffer is full or `read` returns 0 at the end of the data
             *bytes_read = 0;
             loop {
                 let data_out = unsafe { data_out.add(*bytes_read as usize) };

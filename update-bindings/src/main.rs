@@ -65,8 +65,8 @@ struct Args {
     version: String,
     #[arg(short, long, default_value = default_download_url())]
     mirror_url: String,
-    /// CEF's C++ include directory to read the annotations from, refreshing
-    /// the committed annotations file
+    /// CEF's C++ include directory to refresh the committed annotations file
+    /// from.
     #[arg(short, long)]
     annotations: Option<std::path::PathBuf>,
 }
@@ -144,8 +144,8 @@ fn refresh_annotations(include: &Path) -> Result<()> {
     Ok(())
 }
 
-/// The CEF version of the headers in `include` (`CEF_VERSION` in
-/// `cef_version.h`), the same on every machine.
+/// Returns the machine-independent CEF version of the headers in `include`
+/// (`CEF_VERSION` in `cef_version.h`).
 fn cef_version(include: &Path) -> Result<String> {
     let header = fs::read_to_string(include.join("cef_version.h"))?;
     header

@@ -1,4 +1,4 @@
-# CEF's C++ annotations of CEF 156.0.15+gcf671c0+chromium-156.0.8078.80, read by update-bindings --annotations.
+# CEF's C++ annotations of CEF 156.0.35+gee5e2fa+chromium-156.0.8078.149, read by update-bindings --annotations.
 # Each line: the C struct of a method (- for a global function), the C function,
 # pure for a client method without a default (else -), the parameters never null.
 - cef_add_cross_origin_whitelist_entry - source_origin target_protocol

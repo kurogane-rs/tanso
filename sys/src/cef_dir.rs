@@ -1,9 +1,10 @@
-//! CEF's directory, found when the application starts.
+//! Finds CEF's directory when the application starts.
 //!
 //! An executable inside a macOS application bundle runs the framework the
-//! bundle carries and no other. Any other executable runs a CEF beside it,
-//! else the one `CEF_PATH` names, else the shared installation of the CEF
-//! these bindings were generated for, which `tanso_download::install` fills.
+//! bundle carries and no other. Any other executable runs the first of a CEF
+//! beside it, the one `CEF_PATH` names and the shared installation
+//! `tanso_download::install` fills with the CEF these bindings were
+//! generated for.
 
 use std::{
     env::consts::{ARCH, OS},
@@ -16,15 +17,15 @@ use crate::LIBCEF_FILE;
 /// A CEF directory and where it was found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CefDir {
-    /// The directory holding [`LIBCEF_FILE`] and CEF's resources, or a
-    /// bundle's `Contents/Frameworks`.
+    /// Directory holding [`LIBCEF_FILE`] and CEF's resources (or a bundle's
+    /// `Contents/Frameworks`).
     pub path: PathBuf,
     /// Where it was found.
     pub found_in: FoundIn,
 }
 
 impl CefDir {
-    /// The library [`crate::load_libcef`] loads from this directory.
+    /// Returns the library [`crate::load_libcef`] loads from this directory.
     pub fn libcef(&self) -> PathBuf {
         self.path.join(LIBCEF_FILE)
     }
@@ -33,14 +34,14 @@ impl CefDir {
 /// Where [`find_cef_dir`] found CEF.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FoundIn {
-    /// The macOS application bundle the executable belongs to, whether or
-    /// not its framework is in place.
+    /// macOS application bundle the executable belongs to (whether or not
+    /// its framework is in place).
     AppBundle,
-    /// The executable's own directory.
+    /// Executable's own directory.
     BesideExecutable,
-    /// The directory `CEF_PATH` names.
+    /// Directory `CEF_PATH` names.
     CefPath,
-    /// The shared installation, [`cef_install_dir`].
+    /// Shared installation ([`cef_install_dir`]).
     Installed,
 }
 
@@ -61,8 +62,7 @@ pub enum FindError {
     /// `CEF_PATH` names no directory; no other CEF runs in its place.
     CefPathMissing(PathBuf),
     /// Nothing beside the executable, no `CEF_PATH` and no installation at
-    /// `installed`, which is `None` for a user without a local data
-    /// directory.
+    /// `installed` (`None` for a user without a local data directory).
     NotInstalled { installed: Option<PathBuf> },
     /// The path of the running executable is unknown.
     CurrentExe(io::Error),
@@ -108,11 +108,11 @@ impl std::error::Error for FindError {
 
 /// Finds the CEF the running application loads.
 ///
-/// Looks in the macOS application bundle the executable belongs to, then
-/// beside the executable, then in the directory `CEF_PATH` names (a set
-/// `CEF_PATH` naming no directory is an error, never skipped), then in the
-/// shared installation of the CEF these bindings were generated for
-/// ([`cef_install_dir`]).
+/// The places in precedence order are the macOS application bundle the
+/// executable belongs to, the executable's directory, the directory
+/// `CEF_PATH` names and the shared installation of the CEF these bindings
+/// were generated for ([`cef_install_dir`]). A set `CEF_PATH` naming no
+/// directory is an error and is never skipped.
 pub fn find_cef_dir() -> Result<CefDir, FindError> {
     let exe = std::env::current_exe().map_err(FindError::CurrentExe)?;
     let cef_path = std::env::var_os("CEF_PATH")
@@ -129,7 +129,7 @@ fn find(
 ) -> Result<CefDir, FindError> {
     let found = |path: PathBuf, found_in| Ok(CefDir { path, found_in });
 
-    // Not checked for presence, as loading names what is missing
+    // Not checked for presence; loading names what is missing
     if cfg!(target_os = "macos") {
         if let Some(frameworks) = bundle_frameworks(exe) {
             return found(frameworks, FoundIn::AppBundle);
@@ -155,8 +155,8 @@ fn find(
     }
 }
 
-/// The `Contents/Frameworks` of the application bundle `exe` belongs to; a
-/// helper bundle sits in its application's.
+/// Returns the `Contents/Frameworks` of the application bundle `exe` belongs
+/// to. A helper bundle sits in its application's.
 fn bundle_frameworks(exe: &Path) -> Option<PathBuf> {
     let macos = exe.parent()?;
     let contents = macos.parent()?;
@@ -177,7 +177,7 @@ fn bundle_frameworks(exe: &Path) -> Option<PathBuf> {
     Some(contents.join("Frameworks"))
 }
 
-/// The CEF version these bindings were generated for.
+/// Returns the CEF version these bindings were generated for.
 fn cef_version() -> &'static str {
     let package_version = env!("CARGO_PKG_VERSION");
     package_version
@@ -185,9 +185,10 @@ fn cef_version() -> &'static str {
         .map_or(package_version, |(_, version)| version)
 }
 
-/// The shared installation of the CEF these bindings were generated for,
-/// `tanso/cef/<version>/cef_<os>_<arch>` under the local data directory as
-/// `tanso_download::install` writes it; the directory may not exist.
+/// Returns the shared installation of the CEF these bindings were generated
+/// for. It is `tanso/cef/<version>/cef_<os>_<arch>` under the local data
+/// directory as `tanso_download::install` writes it; the directory may not
+/// exist.
 pub fn cef_install_dir() -> Option<PathBuf> {
     dirs::data_local_dir().map(|dir| {
         dir.join("tanso")
@@ -202,7 +203,7 @@ mod tests {
     use super::*;
     use std::fs;
 
-    /// A fresh directory under the system's temporary directory.
+    /// Creates a fresh directory under the system's temporary directory.
     fn tmp(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("tanso-cef-dir-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);

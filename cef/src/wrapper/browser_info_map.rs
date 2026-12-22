@@ -2,13 +2,13 @@ use std::{collections::BTreeMap, ops::ControlFlow};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum BrowserInfoMapVisitorResult {
-    /// Remove the entry from the map.
+    /// Entry to remove from the map.
     RemoveEntry,
-    /// Keep the entry in the map.
+    /// Entry to keep in the map.
     KeepEntry,
 }
 
-/// Implement this interface to visit and optionally delete objects in the map.
+/// Visitor of the objects in the map that may remove them.
 pub trait BrowserInfoMapVisitor<K: Copy + Ord, V: Clone> {
     fn on_next_info(
         &self,
@@ -24,14 +24,14 @@ pub struct BrowserInfoMap<K: Clone + Ord, V: Clone> {
 }
 
 impl<K: Copy + Ord, V: Clone> BrowserInfoMap<K, V> {
-    /// Add an object associated with the specified ID values.
+    /// Adds `value` under `browser_id` and `key`.
     pub fn insert(&mut self, browser_id: i32, key: K, value: V) {
         self.map.entry(browser_id).or_default().insert(key, value);
     }
 
-    /// Find the object with the specified ID values. |visitor| can optionally be
-    /// used to evaluate or remove the object at the same time. If the object is
-    /// removed using the Visitor the caller is responsible for destroying it.
+    /// Returns the object under `browser_id` and `key`. An optional `visitor`
+    /// evaluates or removes the object at the same time. The caller must
+    /// destroy an object the visitor removes.
     pub fn find(
         &mut self,
         browser_id: i32,
@@ -59,8 +59,8 @@ impl<K: Copy + Ord, V: Clone> BrowserInfoMap<K, V> {
         Some(entry.clone())
     }
 
-    /// Find all objects. If any objects are removed using the Visitor the caller
-    /// is responsible for destroying them.
+    /// Visits all objects with `visitor`. The caller must destroy any object
+    /// the visitor removes.
     pub fn find_all(&mut self, visitor: &dyn BrowserInfoMapVisitor<K, V>) {
         let browser_ids: Vec<_> = self.map.keys().copied().collect();
         for browser_id in browser_ids {
@@ -104,8 +104,8 @@ impl<K: Copy + Ord, V: Clone> BrowserInfoMap<K, V> {
         }
     }
 
-    /// Find all objects associated with the specified browser. If any objects are
-    /// removed using the Visitor the caller is responsible for destroying them.
+    /// Visits all objects under `browser_id` with `visitor`. The caller must
+    /// destroy any object the visitor removes.
     pub fn find_browser_all(&mut self, browser_id: i32, visitor: &dyn BrowserInfoMapVisitor<K, V>) {
         if self.map.is_empty() {
             return;
@@ -143,7 +143,7 @@ impl<K: Copy + Ord, V: Clone> BrowserInfoMap<K, V> {
         }
     }
 
-    /// Returns true if the map is empty.
+    /// Returns whether the map is empty.
     pub fn is_empty(&self) -> bool {
         self.map.is_empty()
     }
@@ -153,8 +153,7 @@ impl<K: Copy + Ord, V: Clone> BrowserInfoMap<K, V> {
         self.map.values().map(|info_map| info_map.len()).sum()
     }
 
-    /// Returns the number of objects in the map that are associated with the
-    /// specified browser.
+    /// Returns the number of objects in the map under `browser_id`.
     pub fn browser_len(&self, browser_id: i32) -> usize {
         self.map
             .get(&browser_id)

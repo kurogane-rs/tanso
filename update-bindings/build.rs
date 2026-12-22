@@ -1,2 +1,2 @@
-// Empty build.rs file to set OUT_DIR environment variable
+// Empty build script that makes Cargo set OUT_DIR
 fn main() {}

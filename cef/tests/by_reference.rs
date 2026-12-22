@@ -1,4 +1,4 @@
-//! A by-reference parameter follows CEF's reference transfer.
+//! Checks that a by-reference parameter follows CEF's reference transfer.
 //!
 //! CEF passes the value with a reference for the call and takes one back
 //! only when the handler changed the pointer. These tests call a handler the
@@ -37,16 +37,18 @@ wrap_life_span_handler! {
     }
 }
 
-/// Calls `handler` as CEF does, passing `client` with a reference for the
-/// call, and returns the pointer CEF finds afterwards.
+/// Calls `handler` as CEF does with a reference to `client` for the call.
+/// Returns the pointer CEF finds afterwards.
 fn call(handler: &LifeSpanHandler, client: &Client) -> *mut sys::_cef_client_t {
-    // SAFETY: the reference CEF adds for the call
+    // SAFETY: stands in for the reference CEF adds for the call; the handler
+    // releases it
     unsafe { client.add_ref() };
     let mut passed = client.get_raw();
     let raw = handler.get_raw();
-    // SAFETY: the handler's own function table, filled when it was wrapped
+    // SAFETY: `raw` is the handler's own function table; wrapping filled it
+    // and it lives as long as `handler`
     let callback = unsafe { (*raw).on_before_dev_tools_popup }.expect("the handler is wrapped");
-    // The other arguments CEF never passes null. The browser stands in with
+    // CEF never passes the other arguments null; the browser stands in with
     // no reference counting of its own
     let mut browser: sys::_cef_browser_t = unsafe { std::mem::zeroed() };
     browser.base.size = std::mem::size_of::<sys::_cef_browser_t>();

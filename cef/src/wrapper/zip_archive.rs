@@ -47,7 +47,7 @@ impl ZipArchive {
         loop {
             let size = reader.file_size();
             if size <= 0 {
-                // Skip directories and empty files.
+                // Skip directories and empty files
                 continue;
             }
             let size = size as usize;
@@ -64,7 +64,7 @@ impl ZipArchive {
                 if overwrite_existing {
                     contents.remove(&name);
                 } else {
-                    // Skip files that already exist.
+                    // Skip files that already exist
                     continue;
                 }
             }
@@ -83,7 +83,6 @@ impl ZipArchive {
             reader.close_file();
             count += 1;
 
-            // Add the file to the map.
             contents.insert(name, Arc::new(Mutex::new(ZipFile { data })));
 
             if reader.move_to_next_file() == 0 {

@@ -1,12 +1,12 @@
-//! CEF's metadata about its own API, from the C++ headers.
+//! CEF's metadata about its own API from the C++ headers.
 //!
 //! CEF's translator writes the C API from the C++ headers and reads a
 //! `/*--cef(...)--*/` comment above each declaration. A parameter of a kind
-//! CEF's generated glue checks, and which the comment does not name with
-//! `optional_param`, is never null. The glue returns early on a null one
-//! whichever side makes the call (`tools/make_cpptoc_impl.py` and
-//! `make_ctocpp_impl.py` in CEF's source). A client class's method that the
-//! C++ header declares pure virtual has no default.
+//! CEF's generated glue checks is never null unless the comment names it with
+//! `optional_param`. The glue returns early on a null one whichever side
+//! makes the call (`tools/make_cpptoc_impl.py` and `make_ctocpp_impl.py` in
+//! CEF's source). A client class's method that the C++ header declares pure
+//! virtual has no default.
 //!
 //! The headers are read once per CEF version into a text file committed with
 //! the bindings; regeneration reads that file.
@@ -22,15 +22,17 @@ use std::{
 /// What CEF's annotations say about one C API function.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Entry {
-    /// C names of the parameters that are never null
+    /// C names of the parameters that are never null.
     pub required: BTreeSet<String>,
-    /// A client method with no default, declared pure virtual in C++
+    /// Whether the function is a client method with no default (declared pure
+    /// virtual in C++).
     pub pure: bool,
 }
 
-/// CEF's annotations for every C API function, keyed by the C struct that
-/// holds a method (without the leading underscore) or by `-` for a global
-/// function, then by the function's C name.
+/// CEF's annotations for every C API function.
+///
+/// The key pairs the C struct holding a method (without the leading
+/// underscore) or `-` for a global function with the function's C name.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Annotations {
     entries: BTreeMap<(String, String), Entry>,
@@ -39,20 +41,20 @@ pub struct Annotations {
 const GLOBAL_SCOPE: &str = "-";
 
 impl Annotations {
-    /// The annotations of method `method` of C struct `owner`, as bindgen names
-    /// it (`_cef_render_handler_t`).
+    /// Returns the annotations of method `method` of C struct `owner` as
+    /// bindgen names it (`_cef_render_handler_t`).
     pub fn method(&self, owner: &str, method: &str) -> Option<&Entry> {
         let owner = owner.strip_prefix('_').unwrap_or(owner);
         self.entries.get(&(owner.to_owned(), method.to_owned()))
     }
 
-    /// The annotations of global function `function` (`cef_initialize`).
+    /// Returns the annotations of global function `function` (`cef_initialize`).
     pub fn function(&self, function: &str) -> Option<&Entry> {
         self.entries
             .get(&(GLOBAL_SCOPE.to_owned(), function.to_owned()))
     }
 
-    /// Reads the annotations of every header under `include`, CEF's C++ API.
+    /// Reads the annotations of every header of CEF's C++ API under `include`.
     pub fn extract(include: &Path) -> crate::Result<Self> {
         let mut annotations = Self::default();
         let mut headers = vec![];
@@ -108,8 +110,8 @@ impl Annotations {
                 self.insert(&struct_name, &c_name, entry);
             }
 
-            // Static methods are global functions in the C API, prefixed with
-            // the class
+            // Static methods are global functions in the C API with the class
+            // as prefix
             let prefix = struct_name.trim_end_matches("_t");
             for caps in static_method_pattern().captures_iter(body) {
                 let attribs = Attributes::parse(&caps[1]);
@@ -158,8 +160,9 @@ impl Annotations {
         Ok(annotations)
     }
 
-    /// Writes one line per function: its scope, its name, `pure` or `-`, then
-    /// its required parameters, under a header naming CEF version `source`.
+    /// Writes one line per function under a header naming CEF version `source`.
+    /// A line holds the function's scope, its name, `pure` or `-` and its
+    /// required parameters.
     pub fn write(&self, path: &Path, source: &str) -> crate::Result<()> {
         let mut text = format!(
             "# CEF's C++ annotations of CEF {source}, read by update-bindings --annotations.\n\
@@ -182,7 +185,7 @@ impl Annotations {
     }
 }
 
-/// The attributes of one `/*--cef(...)--*/` comment that matter here.
+/// Attributes of one `/*--cef(...)--*/` comment that matter here.
 #[derive(Default)]
 struct Attributes {
     optional: BTreeSet<String>,
@@ -252,14 +255,15 @@ fn static_method_pattern() -> &'static Regex {
     })
 }
 
-/// The declared name at the end of a return type and name.
+/// Returns the declared name at the end of `retval_and_name` (a return type
+/// and name).
 fn declared_name(retval_and_name: &str) -> Option<&str> {
     retval_and_name
         .split(|c: char| c.is_whitespace() || c == '*' || c == '&')
         .rfind(|word| !word.is_empty())
 }
 
-/// The C API struct name of C++ class `class` (`CefRenderHandler` is
+/// Returns C++ class `class` as a C API struct name (`CefRenderHandler` is
 /// `cef_render_handler_t`).
 fn capi_struct_name(class: &str) -> String {
     let mut name = capi_name(class, None);
@@ -267,9 +271,9 @@ fn capi_struct_name(class: &str) -> String {
     name
 }
 
-/// CEF's conversion of a C++ CamelCase name to its C API name
+/// Returns the C++ CamelCase `name` as a C API name the way CEF converts it
 /// (`get_capi_name` in tools/cef_parser.py). A static method's name takes
-/// its class's C name as `prefix`, less a repeat of the class in the name.
+/// its class's C name as `prefix` and drops a repeat of the class.
 fn capi_name(name: &str, prefix: Option<&str>) -> String {
     let mut result = String::new();
     let mut last = None::<char>;
@@ -297,8 +301,8 @@ fn capi_name(name: &str, prefix: Option<&str>) -> String {
     }
 }
 
-/// The parameters of `params`, a C++ parameter list, that CEF's glue checks
-/// for null and the annotation leaves required.
+/// Returns the parameters of the C++ parameter list `params` that CEF's glue
+/// checks for null and the annotation leaves required.
 fn required_params(params: &str, attribs: &Attributes) -> BTreeSet<String> {
     split_params(params)
         .into_iter()
@@ -333,10 +337,10 @@ fn split_params(params: &str) -> Vec<&str> {
         .collect()
 }
 
-/// Whether CEF's glue checks a parameter of C++ type `ty` for null: a
-/// reference of any kind, a CEF object pointer (`CefRefPtr`, `CefOwnPtr`,
-/// `CefRawPtr`) or the address of a simple value (`bool*`, `int*`). A
-/// `void*` or a platform handle is passed as it is.
+/// Returns whether CEF's glue checks a parameter of C++ type `ty` for null.
+/// It checks a reference of any kind, a CEF object pointer (`CefRefPtr`,
+/// `CefOwnPtr` or `CefRawPtr`) and the address of a simple value (`bool*` or
+/// `int*` for example). A `void*` or a platform handle is passed as it is.
 fn is_checked(ty: &str) -> bool {
     if ty.ends_with('&') {
         return true;
@@ -356,7 +360,7 @@ fn is_checked(ty: &str) -> bool {
     }
 }
 
-/// The simple types whose address CEF's glue checks (`simple_byaddr` and
+/// Simple types whose address CEF's glue checks (`simple_byaddr` and
 /// `bool_byaddr` in tools/cef_parser.py).
 const SIMPLE_TYPES: &[&str] = &[
     "bool", "int", "int16_t", "uint16_t", "int32_t", "uint32_t", "int64_t", "uint64_t", "double",

@@ -27,8 +27,8 @@ struct ProviderEntry {
     deletion_pending: bool,
 }
 
-/// Values associated with the pending request only. Ownership will be passed
-/// between requests and the resource manager as request handling proceeds.
+/// Values of the pending request alone. Ownership passes between requests and
+/// the resource manager as request handling proceeds.
 struct RequestState {
     manager: Weak<Mutex<ResourceManager>>,
 
@@ -43,13 +43,13 @@ struct RequestState {
     /// [ProviderEntry]'s `pending_requests` list.
     current_request: usize,
 
-    /// Params that will be copied to each request object.
+    /// Params copied to each request object.
     params: Arc<RequestParams>,
 }
 
 impl Drop for RequestState {
     fn drop(&mut self) {
-        // Always execute the callback.
+        // Always execute the callback
         if let Some(callback) = self.callback.take() {
             callback.cont();
         }
@@ -73,42 +73,42 @@ impl ResourceManagerRequest {
         })
     }
 
-    /// Returns the URL associated with this request. The returned value will be fully qualified
-    /// but will not contain query or fragment components. It will already have been passed through
-    /// the URL filter.
+    /// URL of this request. It is fully qualified without query or fragment components and has
+    /// passed through the URL filter.
     pub fn url(&self) -> &str {
         &self.params.url
     }
 
-    /// Returns the [Browser] associated with this request.
+    /// [Browser] associated with this request.
     pub fn browser(&self) -> &Browser {
         &self.params.browser
     }
 
-    /// Returns the [Frame] associated with this request.
+    /// [Frame] associated with this request.
     pub fn frame(&self) -> &Frame {
         &self.params.frame
     }
 
-    /// Returns the [Request] associated with this request.
+    /// [Request] associated with this request.
     pub fn request(&self) -> &Request {
         &self.params.request
     }
 
-    /// Returns the current URL filter.
+    /// Current URL filter.
     pub fn url_filter(&self) -> &UrlFilter {
         &self.params.url_filter
     }
 
-    /// Returns the current mime type resolver.
+    /// Current MIME type resolver.
     pub fn mime_type_resolver(&self) -> &MimeTypeResolver {
         &self.params.mime_type_resolver
     }
 
     pub fn continue_request(&mut self, handler: Option<ResourceHandler>) {
-        // Disassociate `self.state` immediately so that [ResourceManagerProvider::on_request_canceled]
-        // is not called unexpectedly if [ResourceManagerProvider::on_request] calls this method
-        // and then calls [ResourceManager::remove].
+        // Disassociate `self.state` immediately so that
+        // [ResourceManagerProvider::on_request_canceled] is not called unexpectedly when
+        // [ResourceManagerProvider::on_request] calls this method and then calls
+        // [ResourceManager::remove]
         let Some(state) = self.state.take() else {
             return;
         };
@@ -119,9 +119,10 @@ impl ResourceManagerRequest {
     }
 
     pub fn stop_request(&mut self) {
-        // Disassociate `self.state` immediately so that [ResourceManagerProvider::on_request_canceled]
-        // is not called unexpectedly if [ResourceManagerProvider::on_request] calls this method
-        // and then calls [ResourceManager::remove].
+        // Disassociate `self.state` immediately so that
+        // [ResourceManagerProvider::on_request_canceled] is not called unexpectedly when
+        // [ResourceManagerProvider::on_request] calls this method and then calls
+        // [ResourceManager::remove]
         let Some(state) = self.state.take() else {
             return;
         };
@@ -131,10 +132,9 @@ impl ResourceManagerRequest {
         post_task(io_thread_id, &mut task);
     }
 
-    /// Detaches and returns `self.state` if the provider indicates that it will not handle the
-    /// request. Note that `self.state` may already be [None] if [ResourceManagerProvider::on_request]
-    /// executes a callback before returning, in which case execution will continue asynchronously
-    /// in any case.
+    /// Detaches and returns `self.state` when the provider will not handle the request.
+    /// `self.state` may already be [None] when [ResourceManagerProvider::on_request] executes a
+    /// callback before returning; execution then continues asynchronously in any case.
     fn send_request(&mut self) -> Option<RequestState> {
         debug_assert_ne!(
             currently_on(ThreadId::IO),
@@ -218,20 +218,20 @@ wrap_task! {
     }
 }
 
-/// Interface implemented by resource [ResourceManagerProviders]. A [ResourceManagerProvider] may
-/// be created on any thread but the methods will be called on, and the object will be destroyed
-/// on, the browser process IO thread.
+/// Interface implemented by resource providers. A [ResourceManagerProvider] may
+/// be created on any thread. Its methods are called and the object is destroyed on the browser
+/// process IO thread.
 pub trait ResourceManagerProvider: Send {
-    /// Called to handle a request. If the ResourceManagerProvider knows immediately that it will
-    /// not handle the request return false. Otherwise, return true and call [ResourceManagerRequest::continue_request]
-    /// or [ResourceManagerRequest::stop_request] either in this method or asynchronously to
-    /// indicate completion. See comments on [ResourceManagerRequest] for additional usage
-    /// information.
+    /// Handles a request. Returns false when the provider knows immediately that it will not
+    /// handle the request. Otherwise it returns true and calls
+    /// [ResourceManagerRequest::continue_request] or [ResourceManagerRequest::stop_request] in
+    /// this method or asynchronously to signal completion. See [ResourceManagerRequest] for more
+    /// usage information.
     fn on_request(&self, request: Arc<Mutex<ResourceManagerRequest>>) -> bool;
 
-    /// Called when a request has been canceled. It is still safe to dereference `request` but any
-    /// calls to [ResourceManagerRequest::continue_request] or [ResourceManagerRequest::stop_request]
-    /// will be ignored.
+    /// Handles a canceled request. `request` is still safe to dereference but calls to
+    /// [ResourceManagerRequest::continue_request] or [ResourceManagerRequest::stop_request] are
+    /// ignored.
     fn on_request_canceled(&self, _request: Arc<Mutex<ResourceManagerRequest>>) {}
 }
 
@@ -269,7 +269,7 @@ impl ResourceManagerProvider for ContentProvider {
         };
 
         if request.url() != self.url {
-            // Not handled by this provider.
+            // Not handled by this provider
             return false;
         }
 
@@ -323,7 +323,7 @@ impl ResourceManagerProvider for DirectoryProvider {
             };
             let url = request.url();
             if !url.starts_with(self.url_path.as_str()) {
-                // Not handled by this provider.
+                // Not handled by this provider
                 return false;
             }
 
@@ -360,7 +360,7 @@ wrap_task! {
                 return;
             };
 
-            // Continue loading on the IO thread.
+            // Continue loading on the IO thread
             let mut task = ContinueFileRequest::new(stream, self.request.clone());
             post_task(ThreadId::IO, &mut task);
         }
@@ -488,28 +488,28 @@ impl ResourceManagerProvider for ArchiveProvider {
         };
         let url = request_lock.url();
         if !url.starts_with(state.url_path.as_str()) {
-            // Not handled by this provider.
+            // Not handled by this provider
             return false;
         }
 
         if !state.load_started {
-            // Initiate archive loading and queue the pending request.
+            // Initiate archive loading and queue the pending request
             state.load_started = true;
             state.pending_requests.push(request.clone());
 
-            // Load the archive file on the FILE thread.
+            // Load the archive file on the FILE thread
             let mut task = OpenZipRequest::new(state.weak_self.clone());
             post_task(ThreadId::FILE_USER_BLOCKING, &mut task);
             return true;
         }
 
         if state.load_started && !state.load_ended {
-            // The archive load has already started. Queue the pending request.
+            // The archive load has already started; queue the pending request
             state.pending_requests.push(request.clone());
             return true;
         }
 
-        // Archive loading is done.
+        // Archive loading is done
         state.continue_request(request.clone())
     }
 }
@@ -547,7 +547,7 @@ wrap_task! {
             }
             state.archive = Some(archive);
 
-            // Continue loading on the IO thread.
+            // Continue loading on the IO thread
             let mut task = ContinueZipRequest::new(state.weak_self.clone());
             post_task(ThreadId::IO, &mut task);
         }
@@ -702,14 +702,15 @@ wrap_task! {
     }
 }
 
-/// Type for managing multiple resource providers. For each resource request, providers will be
-/// called in order and have the option to:
-/// - (a) handle the request by returning a [ResourceHandler],
-/// - (b) pass the request to the next provider in order, or
-/// - (c) stop handling the request.
+/// Manager of multiple resource providers.
 ///
-/// See comments on the [ResourceManagerRequest] object for additional usage information. The
-/// methods of this class may be called on any browser process thread unless otherwise indicated.
+/// Providers see each resource request in order. Each provider may:
+/// - (a) handle the request by returning a [ResourceHandler]
+/// - (b) pass the request to the next provider in order
+/// - (c) stop handling the request
+///
+/// See [ResourceManagerRequest] for more usage information. The methods may be called on any
+/// browser process thread unless noted otherwise.
 pub struct ResourceManager {
     providers: VecDeque<ProviderEntry>,
     pending_handlers: BTreeMap<u64, ResourceHandler>,
@@ -731,10 +732,10 @@ impl ResourceManager {
         })
     }
 
-    /// Add a provider that maps requests for `url` to `content`. `url` should be fully qualified
-    /// but not include a query or fragment component. If `mime_type` is empty the [MimeTypeResolver]
-    /// will be used. See comments on [ResourceManager::add_provider] for usage of the `order` and
-    /// `identifier` parameters.
+    /// Adds a provider that maps requests for `url` to `content`. `url` should be fully qualified
+    /// without a query or fragment component. An empty `mime_type` leaves the type to the
+    /// [MimeTypeResolver]. See [ResourceManager::add_provider] for the `order` and `identifier`
+    /// parameters.
     pub fn add_content_provider(
         &mut self,
         url: &str,
@@ -750,10 +751,10 @@ impl ResourceManager {
         )
     }
 
-    /// Add a provider that maps requests that start with `url_path` to files under `archive_path`.
-    /// `url_path` should include an origin and optional path component only. Files will be loaded
-    /// when a matching URL is requested. See comments on [ResourceManager::add_provider] for usage
-    /// of the `order` and `identifier` parameters.
+    /// Adds a provider that maps requests starting with `url_path` to files under
+    /// `directory_path`. `url_path` should hold an origin and an optional path component only.
+    /// Files load when a matching URL is requested. See [ResourceManager::add_provider] for the
+    /// `order` and `identifier` parameters.
     pub fn add_directory_provider(
         &mut self,
         url_path: &str,
@@ -768,11 +769,10 @@ impl ResourceManager {
         )
     }
 
-    /// Add a provider that maps requests that start with `url_path` to files stored in the archive
-    /// file at `archive_path`. `url_path` should include an origin and optional path component
-    /// only. The archive file will be loaded when a matching URL is requested for the first time.
-    /// See comments on [ResourceManager::add_provider] for usage of the `order` and `identifier`
-    /// parameters.
+    /// Adds a provider that maps requests starting with `url_path` to files in the archive file at
+    /// `archive_path`. `url_path` should hold an origin and an optional path component only. The
+    /// archive file loads when a matching URL is first requested. See
+    /// [ResourceManager::add_provider] for the `order` and `identifier` parameters.
     pub fn add_archive_provider(
         &mut self,
         url_path: &str,
@@ -788,10 +788,9 @@ impl ResourceManager {
         )
     }
 
-    /// Add a provider. This object takes ownership of `provider`. Providers will be called in
-    /// ascending order based on the `order` value. Multiple providers sharing the same `order`
-    /// value will be called in the order that they were added. The `identifier` value, which does
-    /// not need to be unique, can be used to remove the provider at a later time.
+    /// Adds `provider` and takes ownership of it. Providers are called in ascending `order`;
+    /// providers sharing an `order` are called in the order they were added. `identifier` can
+    /// remove the provider later and need not be unique.
     pub fn add_provider(
         &mut self,
         provider: Box<dyn ResourceManagerProvider>,
@@ -822,14 +821,13 @@ impl ResourceManager {
             return;
         }
 
-        // Insert after every entry with a lower or equal `order` value.
         let index = insertion_index(&self.providers, order);
         self.providers.insert(index, provider_entry);
     }
 
-    /// Remove all providers with the specified `identifier` value. If any removed providers have
-    /// pending requests the [RequestManagerProvider::on_request_cancel] method will be called. The
-    /// removed providers may be deleted immediately or at a later time.
+    /// Removes all providers with `identifier`. A removed provider with pending requests gets its
+    /// [ResourceManagerProvider::on_request_canceled] method called. Removed providers may be deleted
+    /// immediately or later.
     pub fn remove_providers(&mut self, identifier: &str) {
         let io_thread_id = ThreadId::IO;
         if currently_on(io_thread_id) == 0 {
@@ -852,8 +850,9 @@ impl ResourceManager {
         }
     }
 
-    /// Remove all providers.  If any removed providers have pending requests the [RequestManagerProvider::on_request_cancel]
-    /// method will be called. The removed providers may be deleted immediately or at a later time.
+    /// Removes all providers. A removed provider with pending requests gets its
+    /// [ResourceManagerProvider::on_request_canceled] method called. Removed providers may be deleted
+    /// immediately or later.
     pub fn remove_all_providers(&mut self) {
         let io_thread_id = ThreadId::IO;
         if currently_on(io_thread_id) == 0 {
@@ -872,8 +871,8 @@ impl ResourceManager {
         }
     }
 
-    /// Set the url filter. If not set the default no-op filter will be used. Changes to this value
-    /// will not affect currently pending requests.
+    /// Sets the URL filter. Without a filter the default no-op filter applies. A change leaves
+    /// pending requests as they are.
     pub fn set_url_filter(&mut self, filter: Option<UrlFilter>) {
         let io_thread_id = ThreadId::IO;
         if currently_on(io_thread_id) == 0 {
@@ -886,8 +885,8 @@ impl ResourceManager {
         self.url_filter = Arc::new(filter.unwrap_or(Box::new(get_filtered_url)));
     }
 
-    /// Set the mime type resolver. If not set the default resolver will be used. Changes to this
-    /// value will not affect currently pending requests.
+    /// Sets the MIME type resolver. Without a resolver the default resolver applies. A change
+    /// leaves pending requests as they are.
     pub fn set_mime_type_resolver(&mut self, resolver: Option<MimeTypeResolver>) {
         let io_thread_id = ThreadId::IO;
         if currently_on(io_thread_id) == 0 {
@@ -902,7 +901,8 @@ impl ResourceManager {
         self.mime_type_resolver = Arc::new(resolver.unwrap_or(Box::new(get_mime_type)));
     }
 
-    /// Called from [RequestHandler::on_before_resource_load] on the browser process IO thread.
+    /// Starts handling a resource request. Call it from
+    /// [ImplResourceRequestHandler::on_before_resource_load] on the browser process IO thread.
     pub fn on_before_resource_load(
         &mut self,
         browser: Browser,
@@ -919,7 +919,7 @@ impl ResourceManager {
         let first_entry = self.get_next_valid_provider(0);
         debug_assert!(first_entry <= self.providers.len());
         if first_entry == self.providers.len() {
-            // No providers so continue the request immediately.
+            // With no providers continue the request immediately
             return ReturnValue::CONTINUE;
         }
 
@@ -942,14 +942,15 @@ impl ResourceManager {
         };
 
         ReturnValue::from(if self.send_request(state) {
-            // If the request is potentially handled we need to continue asynchronously.
+            // A potentially handled request continues asynchronously
             sys::cef_return_value_t::RV_CONTINUE_ASYNC
         } else {
             sys::cef_return_value_t::RV_CONTINUE
         })
     }
 
-    /// Called from [RequestHandler::resource_handler] on the browser process IO thread.
+    /// Takes the handler a provider gave `request`. Call it from
+    /// [ImplResourceRequestHandler::resource_handler] on the browser process IO thread.
     pub fn resource_handler(
         &mut self,
         _browser: Browser,
@@ -965,8 +966,8 @@ impl ResourceManager {
         self.pending_handlers.remove(&request.identifier())
     }
 
-    /// Send the request to providers in order until one potentially handles it or we run out of
-    /// providers. Returns true if the request is potentially handled.
+    /// Sends the request to providers in order until one potentially handles it or none is left.
+    /// Returns whether the request is potentially handled.
     fn send_request(&mut self, state: RequestState) -> bool {
         let mut potentially_handled = false;
 
@@ -984,7 +985,7 @@ impl ResourceManager {
                 break;
             };
 
-            // Give the provider an opportunity to handle the request.
+            // Give the provider an opportunity to handle the request
             state = request.send_request();
 
             let Some(mut next_state) = state.take() else {
@@ -992,7 +993,7 @@ impl ResourceManager {
                 break;
             };
 
-            // The provider will not handle the request. Move to the next provider if any.
+            // The provider will not handle the request; move to the next provider if any
             if self.increment_provider(&mut next_state) {
                 state = Some(next_state);
             } else {
@@ -1011,12 +1012,12 @@ impl ResourceManager {
         );
 
         if let Some(handler) = handler {
-            // The request has been handled. Associate the request ID with the handler.
+            // The request has been handled; associate the request ID with the handler
             self.pending_handlers
                 .insert(state.params.request.identifier(), handler);
             self.stop_request(state);
         } else {
-            // Move to the next provider if any.
+            // Move to the next provider if any
             if self.increment_provider(&mut state) {
                 self.send_request(state);
             } else {
@@ -1035,7 +1036,7 @@ impl ResourceManager {
         self.detach_request_from_provider(&mut state);
     }
 
-    /// Move state to the next provider if any and return true if there are more providers.
+    /// Moves `state` to the next provider if any. Returns whether there are more providers.
     fn increment_provider(&mut self, state: &mut RequestState) -> bool {
         let next_entry = self.get_next_valid_provider(state.current_entry);
         self.detach_request_from_provider(state);
@@ -1047,22 +1048,24 @@ impl ResourceManager {
         }
     }
 
-    /// The new provider, if any, should be determined before calling this method.
+    /// Detaches the request of `state` from its provider. Determine the new provider (if any)
+    /// before calling this method.
     fn detach_request_from_provider(&mut self, state: &mut RequestState) {
-        // Remove the association from the current provider entry.
+        // Remove the association from the current provider entry
         let Some(current_entry) = self.providers.get_mut(state.current_entry) else {
             return;
         };
         current_entry.pending_requests.remove(state.current_request);
         if current_entry.deletion_pending && current_entry.pending_requests.is_empty() {
-            // Delete the current provider entry now.
+            // Delete the current provider entry now
             self.providers.remove(state.current_entry);
         }
-        // Set to the end for error checking purposes.
+        // Set to the end for error checking
         state.current_entry = self.providers.len();
     }
 
-    /// Move to the next provider that is not pending deletion.
+    /// Returns the index of the first provider from `current_provider` on that is not pending
+    /// deletion.
     fn get_next_valid_provider(&self, current_provider: usize) -> usize {
         self.providers
             .iter()
@@ -1086,10 +1089,10 @@ impl ResourceManager {
             return deleted_provider;
         }
         if !current_entry.pending_requests.is_empty() {
-            // Don't delete the provider entry until all pending requests have cleared.
+            // Keep the provider entry until all pending requests have cleared
             current_entry.deletion_pending = true;
 
-            // Continue pending requests immediately.
+            // Continue pending requests immediately
             for request in current_entry.pending_requests.iter() {
                 let Ok(mut request_lock) = request.lock() else {
                     continue;
@@ -1108,19 +1111,19 @@ impl ResourceManager {
 
             deleted_provider + 1
         } else {
-            // Delete the provider entry now.
+            // Delete the provider entry now
             self.providers.remove(deleted_provider);
             deleted_provider
         }
     }
 }
 
-/// Returns `url` without the query or fragment components, if any.
+/// Returns `url` without its query or fragment components (if any).
 pub fn get_url_without_query_or_fragment(url: &str) -> &str {
     url.split(['?', '#']).next().unwrap_or(url)
 }
 
-/// Determine the mime type based on the `url` file extension.
+/// Returns the MIME type of the file extension of `url`.
 pub fn get_mime_type(url: &str) -> String {
     let url = get_url_without_query_or_fragment(url);
     url.rsplit('.')
@@ -1132,12 +1135,12 @@ pub fn get_mime_type(url: &str) -> String {
         .unwrap_or_else(|| String::from("text/html"))
 }
 
-/// Default no-op filter.
+/// Returns `url` unchanged (the default no-op filter).
 pub fn get_filtered_url(url: &str) -> String {
     url.to_string()
 }
 
-/// Normalize the URL path by adding a trailing slash if it's missing.
+/// Returns `url_path` with a trailing slash added when it is missing.
 pub fn normalize_url_path(url_path: &str) -> String {
     format!("{}/", url_path.trim_end_matches('/'))
 }

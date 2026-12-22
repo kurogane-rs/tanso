@@ -1,7 +1,7 @@
 use objc2::{extern_protocol, runtime::Bool};
 
 extern_protocol!(
-    /// The binding of `CrAppProtocol`.
+    /// Binding of `CrAppProtocol`.
     #[allow(clippy::missing_safety_doc)]
     pub unsafe trait CrAppProtocol {
         #[unsafe(method(isHandlingSendEvent))]
@@ -10,7 +10,7 @@ extern_protocol!(
 );
 
 extern_protocol!(
-    /// The binding of `CrAppControlProtocol`.
+    /// Binding of `CrAppControlProtocol`.
     #[allow(clippy::missing_safety_doc)]
     pub unsafe trait CrAppControlProtocol: CrAppProtocol {
         #[unsafe(method(setHandlingSendEvent:))]
@@ -19,7 +19,7 @@ extern_protocol!(
 );
 
 extern_protocol!(
-    /// The binding of `CefAppProtocol`.
+    /// Binding of `CefAppProtocol`.
     #[allow(clippy::missing_safety_doc)]
     pub unsafe trait CefAppProtocol: CrAppControlProtocol {}
 );

@@ -10,19 +10,20 @@ use std::{
     },
 };
 
-/// Used to configure the query router. The same values must be passed to both
-/// [MessageRouterBrowserSide] and [MessageRouterRendererSide]. If using
-/// multiple router pairs make sure to choose values that do not conflict.
+/// Configuration of the query router.
+///
+/// [MessageRouterBrowserSide] and [MessageRouterRendererSide] must get the
+/// same values. Multiple router pairs need values that do not conflict.
 #[derive(Clone, Debug)]
 pub struct MessageRouterConfig {
-    /// Name of the JavaScript function that will be added to the 'window' object
-    /// for sending a query. The default value is "cefQuery".
+    /// Name of the JavaScript function added to the `window` object for
+    /// sending a query. The default is `cefQuery`.
     pub js_query_function: String,
-    /// Name of the JavaScript function that will be added to the 'window' object
-    /// for canceling a pending query. The default value is "cefQueryCancel".
+    /// Name of the JavaScript function added to the `window` object for
+    /// canceling a pending query. The default is `cefQueryCancel`.
     pub js_cancel_function: String,
-    /// Messages of size (in bytes) larger than this threshold will be sent via
-    /// shared memory region.
+    /// Size in bytes above which a message travels through a shared memory
+    /// region.
     pub message_size_threshold: usize,
 }
 
@@ -42,46 +43,44 @@ impl Default for MessageRouterConfig {
     }
 }
 
-/// This trait acts as a container for managing binary data. It retains
-/// references to the underlying backing store, ensuring it is valid as long as
-/// the BinaryBuffer exists. This allows efficient, zero-copy access to data
-/// received from another process.
+/// Container of binary data received from another process.
+///
+/// It holds references to the underlying backing store and keeps the store
+/// valid as long as the buffer exists. Access to the data needs no copy.
 pub trait BinaryBuffer: Send {
-    /// Returns the read-only pointer to the memory.
+    /// Read-only view of the memory.
     fn data(&self) -> &[u8];
-    /// Returns the writable pointer to the memory.
+    /// Writable view of the memory.
     fn data_mut(&mut self) -> &mut [u8];
 }
 
-/// Callback associated with a single pending asynchronous query. Execute the
-/// Success or Failure method to send an asynchronous response to the
-/// associated JavaScript handler. It is a runtime error to destroy a Callback
-/// object associated with an uncanceled query without first executing one of
-/// the callback methods. The methods of this class may be called on any
-/// browser process thread.
+/// Callback of a single pending asynchronous query.
+///
+/// A success or failure method sends an asynchronous response to the
+/// associated JavaScript handler. Destroying the callback of an uncanceled
+/// query before one of its methods runs is a runtime error. The methods may be
+/// called on any browser process thread.
 pub trait BrowserSideCallback: Send + Sync {
-    /// Notify the associated JavaScript onSuccess callback that the query has
-    /// completed successfully with the specified string |response|.
+    /// Notifies the associated JavaScript `onSuccess` callback that the query
+    /// succeeded with the string `response`.
     fn success_str(&self, response: &str);
-    /// Notify the associated JavaScript onSuccess callback that the query has
-    /// completed successfully with binary data.
+    /// Notifies the associated JavaScript `onSuccess` callback that the query
+    /// succeeded with the binary `data`.
     fn success_binary(&self, data: &[u8]);
-    /// Notify the associated JavaScript onFailure callback that the query has
-    /// failed with the specified |error_code| and |error_message|.
+    /// Notifies the associated JavaScript `onFailure` callback that the query
+    /// failed with `error_code` and `error_message`.
     fn failure(&self, error_code: i32, error_message: &str);
 }
 
-/// Implement this interface to handle queries. All methods will be executed
-/// on the browser process UI thread.
+/// Handler of queries. All methods run on the browser process UI thread.
 pub trait BrowserSideHandler: Send + Sync {
-    /// Executed when a new query is received. |query_id| uniquely identifies
-    /// the query for the life span of the router. Return true to handle the
-    /// query or false to propagate the query to other registered handlers, if
-    /// any. If no handlers return true from this method then the query will be
-    /// automatically canceled with an error code of -1 delivered to the
-    /// JavaScript onFailure callback. If this method returns true then a
-    /// Callback method must be executed either in this method or asynchronously
-    /// to complete the query.
+    /// Handles a new query with a string request. `query_id` uniquely
+    /// identifies the query for the life span of the router. Returns true to
+    /// handle the query or false to pass it to other registered handlers. A
+    /// query no handler takes is canceled with an error code of -1 delivered to
+    /// the JavaScript `onFailure` callback. A handler that returns true must
+    /// execute a callback method in this method or asynchronously to complete
+    /// the query.
     fn on_query_str(
         &self,
         _browser: Option<Browser>,
@@ -94,14 +93,13 @@ pub trait BrowserSideHandler: Send + Sync {
         false
     }
 
-    /// Executed when a new query is received. |query_id| uniquely identifies
-    /// the query for the life span of the router. Return true to handle the
-    /// query or false to propagate the query to other registered handlers, if
-    /// any. If no handlers return true from this method then the query will be
-    /// automatically canceled with an error code of -1 delivered to the
-    /// JavaScript onFailure callback. If this method returns true then a
-    /// Callback method must be executed either in this method or asynchronously
-    /// to complete the query.
+    /// Handles a new query with a binary request. `query_id` uniquely
+    /// identifies the query for the life span of the router. Returns true to
+    /// handle the query or false to pass it to other registered handlers. A
+    /// query no handler takes is canceled with an error code of -1 delivered to
+    /// the JavaScript `onFailure` callback. A handler that returns true must
+    /// execute a callback method in this method or asynchronously to complete
+    /// the query.
     fn on_query_binary(
         &self,
         _browser: Option<Browser>,
@@ -114,74 +112,67 @@ pub trait BrowserSideHandler: Send + Sync {
         false
     }
 
-    /// Executed when a query has been canceled either explicitly using the
-    /// JavaScript cancel function or implicitly due to browser destruction,
-    /// navigation or renderer process termination. It will only be called for
-    /// the single handler that returned true from OnQuery for the same
-    /// |query_id|. No references to the associated Callback object should be
-    /// kept after this method is called, nor should any Callback methods be
-    /// executed.
+    /// Handles a query canceled through the JavaScript cancel function or by
+    /// browser destruction, navigation or renderer process termination. Only
+    /// the handler that returned true from `on_query_*` for the same
+    /// `query_id` gets this call. Keep no reference to the associated callback
+    /// after it and execute none of the callback's methods.
     fn on_query_canceled(&self, _browser: Option<Browser>, _frame: Option<Frame>, _query_id: i64) {}
 }
 
-/// Implements the browser side of query routing. The methods of this trait may
-/// be called on any browser process thread unless otherwise indicated.
+/// Browser side of query routing. Its methods may be called on any browser
+/// process thread unless noted otherwise.
 pub trait MessageRouterBrowserSide {
     type Callback: BrowserSideCallback;
 
-    /// Create a new router with the specified configuration.
+    /// New router with `config`.
     fn new(config: MessageRouterConfig) -> Arc<Self>;
 
-    /// Add a new query handler. If |first| is true it will be added as the first
-    /// handler, otherwise it will be added as the last handler. Must be called on
-    /// the browser process UI thread.
+    /// Adds a query handler as the first handler when `first` is true and as
+    /// the last handler otherwise. Call it on the browser process UI thread.
     fn add_handler(&self, handler: Arc<dyn BrowserSideHandler>, first: bool) -> Option<HandlerId>;
 
-    /// Remove an existing query handler. Any pending queries associated with the
-    /// handler will be canceled. Handler::OnQueryCanceled will be called and the
-    /// associated JavaScript onFailure callback will be executed with an error
-    /// code of -1. Returns true if the handler is removed successfully or false
-    /// if the handler is not found. Must be called on the browser process UI
-    /// thread.
+    /// Removes a query handler and cancels its pending queries. The handler's
+    /// `on_query_canceled` runs and the associated JavaScript `onFailure`
+    /// callback gets an error code of -1. Returns whether the handler was found
+    /// and removed. Call it on the browser process UI thread.
     fn remove_handler(&self, handler_id: HandlerId) -> bool;
 
-    /// Cancel all pending queries associated with either |browser| or |handler|.
-    /// If both |browser| and |handler| are NULL all pending queries will be
-    /// canceled. Handler::OnQueryCanceled will be called and the associated
-    /// JavaScript onFailure callback will be executed in all cases with an error
-    /// code of -1.
+    /// Cancels all pending queries of `browser` or `handler_id`. With neither
+    /// every pending query is canceled. The handler's `on_query_canceled` runs
+    /// and the associated JavaScript `onFailure` callback gets an error code of
+    /// -1 in all cases.
     fn cancel_pending(&self, browser: Option<Browser>, handler_id: Option<HandlerId>);
 
-    /// Returns the number of queries currently pending for the specified
-    /// |browser| and/or |handler|. Either or both values may be empty. Must be
-    /// called on the browser process UI thread.
+    /// Returns the number of queries pending for `browser` and `handler_id`.
+    /// Either or both may be `None`. Call it on the browser process UI thread.
     fn pending_count(&self, browser: Option<Browser>, handler_id: Option<HandlerId>) -> usize;
 }
 
-/// The below methods should be called from other CEF handlers. They must be
-/// called exactly as documented for the router to function correctly.
+/// Browser-side router methods other CEF handlers call.
+///
+/// The router works only when each is called exactly as documented.
 pub trait MessageRouterBrowserSideHandlerCallbacks: MessageRouterBrowserSide {
-    /// Call from CefLifeSpanHandler::OnBeforeClose. Any pending queries
-    /// associated with |browser| will be canceled and Handler::OnQueryCanceled
-    /// will be called. No JavaScript callbacks will be executed since this
-    /// indicates destruction of the browser.
+    /// Cancels the pending queries of `browser` and calls `on_query_canceled`
+    /// of their handlers. Call it from `CefLifeSpanHandler::OnBeforeClose`. No
+    /// JavaScript callback runs; the browser is being destroyed.
     fn on_before_close(&self, browser: Option<Browser>);
 
-    /// Call from CefRequestHandler::OnRenderProcessTerminated. Any pending
-    /// queries associated with |browser| will be canceled and
-    /// Handler::OnQueryCanceled will be called. No JavaScript callbacks will be
-    /// executed since this indicates destruction of the context.
+    /// Cancels the pending queries of `browser` and calls `on_query_canceled`
+    /// of their handlers. Call it from
+    /// `CefRequestHandler::OnRenderProcessTerminated`. No JavaScript callback
+    /// runs; the context is being destroyed.
     fn on_render_process_terminated(&self, browser: Option<Browser>);
 
-    /// Call from CefRequestHandler::OnBeforeBrowse only if the navigation is
-    /// allowed to proceed. If |frame| is the main frame then any pending queries
-    /// associated with |browser| will be canceled and Handler::OnQueryCanceled
-    /// will be called. No JavaScript callbacks will be executed since this
-    /// indicates destruction of the context.
+    /// Cancels the pending queries of `browser` when `frame` is the main frame
+    /// and calls `on_query_canceled` of their handlers. Call it from
+    /// `CefRequestHandler::OnBeforeBrowse` only when the navigation may
+    /// proceed. No JavaScript callback runs; the context is being destroyed.
     fn on_before_browse(&self, browser: Option<Browser>, frame: Option<Frame>);
 
-    /// Call from CefClient::OnProcessMessageReceived. Returns true if the message
-    /// is handled by this router or false otherwise.
+    /// Handles a process message for the router. Call it from
+    /// `CefClient::OnProcessMessageReceived`. Returns whether this router
+    /// handled the message.
     fn on_process_message_received(
         &self,
         browser: Option<Browser>,
@@ -191,22 +182,23 @@ pub trait MessageRouterBrowserSideHandlerCallbacks: MessageRouterBrowserSide {
     ) -> bool;
 }
 
-/// Implements the renderer side of query routing. The methods of this class
-/// must be called on the render process main thread.
+/// Renderer side of query routing. Its methods must be called on the render
+/// process main thread.
 pub trait MessageRouterRendererSide {
-    /// Create a new router with the specified configuration.
+    /// New router with `config`.
     fn new(config: MessageRouterConfig) -> Arc<Self>;
 
-    /// Returns the number of queries currently pending for the specified
-    /// |browser| and/or |context|. Either or both values may be empty.
+    /// Returns the number of queries pending for `browser` and `context`.
+    /// Either or both may be `None`.
     fn pending_count(&self, browser: Option<Browser>, context: Option<V8Context>) -> usize;
 }
 
-/// The below methods should be called from other CEF handlers. They must be
-/// called exactly as documented for the router to function correctly.
+/// Renderer-side router methods other CEF handlers call.
+///
+/// The router works only when each is called exactly as documented.
 pub trait MessageRouterRendererSideHandlerCallbacks: MessageRouterRendererSide {
-    /// Call from CefRenderProcessHandler::OnContextCreated. Registers the
-    /// JavaScripts functions with the new context.
+    /// Registers the JavaScript functions with the new `context`. Call it from
+    /// `CefRenderProcessHandler::OnContextCreated`.
     fn on_context_created(
         &self,
         browser: Option<Browser>,
@@ -214,9 +206,9 @@ pub trait MessageRouterRendererSideHandlerCallbacks: MessageRouterRendererSide {
         context: Option<V8Context>,
     );
 
-    /// Call from CefRenderProcessHandler::OnContextReleased. Any pending queries
-    /// associated with the released context will be canceled and
-    /// Handler::OnQueryCanceled will be called in the browser process.
+    /// Cancels the pending queries of the released `context`; their handlers'
+    /// `on_query_canceled` runs in the browser process. Call it from
+    /// `CefRenderProcessHandler::OnContextReleased`.
     fn on_context_released(
         &self,
         browser: Option<Browser>,
@@ -224,8 +216,9 @@ pub trait MessageRouterRendererSideHandlerCallbacks: MessageRouterRendererSide {
         context: Option<V8Context>,
     );
 
-    /// Call from CefRenderProcessHandler::OnProcessMessageReceived. Returns true
-    /// if the message is handled by this router or false otherwise.
+    /// Handles a process message for the router. Call it from
+    /// `CefRenderProcessHandler::OnProcessMessageReceived`. Returns whether
+    /// this router handled the message.
     fn on_process_message_received(
         &self,
         browser: Option<Browser>,
@@ -238,10 +231,10 @@ pub trait MessageRouterRendererSideHandlerCallbacks: MessageRouterRendererSide {
 /// ID value reserved for internal use.
 const RESERVED_ID: i32 = 0;
 
-/// Appended to the JS function name for related IPC messages.
+/// Suffix of the JS function name for related IPC messages.
 const MESSAGE_SUFFIX: &str = "Msg";
 
-/// JS object member argument names for cefQuery.
+/// JS object member argument names of `cefQuery`.
 struct ObjectMember;
 
 impl ObjectMember {
@@ -251,7 +244,7 @@ impl ObjectMember {
     const PERSISTENT: &str = "persistent";
 }
 
-/// Default error information when a query is canceled.
+/// Default error information of a canceled query.
 struct CanceledError;
 
 impl CanceledError {
@@ -259,11 +252,11 @@ impl CanceledError {
     const MESSAGE: &str = "The query has been canceled";
 }
 
-/// Value of 16KB is chosen as a result of performance tests available at
-/// http://tests/ipc_performance
+/// Default response size threshold CEF chose from its tests at
+/// http://tests/ipc_performance.
 const RESPONSE_SIZE_THRESHOLD: usize = 16 * 1024;
 
-/// A helper template for generating ID values.
+/// Generator of ID values.
 struct IdGenerator<T>
 where
     T: Copy + AddAssign + Ord + From<i32>,
@@ -342,10 +335,8 @@ impl BrowserSideCallback for BrowserSideRouterCallback {
             mru::MessagePayload::from(response),
         );
 
-        // We need to post task here for two reasons:
-        // 1) To safely access member variables.
-        // 2) To let the router to persist the query information before
-        // the Success callback is executed.
+        // Post a task to access member variables safely and to let the router
+        // persist the query information before the success callback runs
         let mut task = BrowserSideRouterCallbackSuccess::new(self.weak_callback.clone(), builder);
         post_task(ThreadId::UI, &mut task);
     }
@@ -357,19 +348,15 @@ impl BrowserSideCallback for BrowserSideRouterCallback {
             mru::MessagePayload::from(data),
         );
 
-        // We need to post task here for two reasons:
-        // 1) To safely access member variables.
-        // 2) To let the router to persist the query information before
-        // the Success callback is executed.
+        // Post a task to access member variables safely and to let the router
+        // persist the query information before the success callback runs
         let mut task = BrowserSideRouterCallbackSuccess::new(self.weak_callback.clone(), builder);
         post_task(ThreadId::UI, &mut task);
     }
 
     fn failure(&self, error_code: i32, error_message: &str) {
-        // We need to post task here for two reasons:
-        // 1) To safely access member variables.
-        // 2) To give previosly submitted tasks by the Success calls to execute
-        // before we invalidate the callback.
+        // Post a task to access member variables safely and to let tasks the
+        // success calls submitted earlier run before the callback is invalidated
         let mut task = BrowserSideRouterCallbackFailure::new(
             self.weak_callback.clone(),
             error_code,
@@ -397,7 +384,7 @@ wrap_task! {
             let router = if callback.persistent {
                 callback.router.clone()
             } else {
-                // Non-persistent callbacks are only good for a single use.
+                // Non-persistent callbacks are only good for a single use
                 callback.router.take()
             };
             let Some(router) = router else {
@@ -425,7 +412,7 @@ wrap_task! {
                 return;
             };
 
-            // Failure always invalidates the callback.
+            // Failure always invalidates the callback
             let router = callback.router.take();
             let Some(router) = router else {
                 return;
@@ -436,23 +423,22 @@ wrap_task! {
     }
 }
 
-/// Structure representing a pending query.
+/// Pending query.
 #[derive(Clone, Default)]
 struct BrowserSideQueryInfo {
-    // Browser and frame originated the query.
+    // Browser and frame the query came from
     browser: Option<Browser>,
     frame: Option<Frame>,
-    // IDs that uniquely identify the query in the renderer process. These
-    // values are opaque to the browser process but must be returned with the
-    // response.
+    // IDs that uniquely identify the query in the renderer process; opaque to
+    // the browser process but returned with the response
     context_id: i32,
     request_id: i32,
-    // True if the query is persistent.
+    // Whether the query is persistent
     is_persistent: bool,
     // Callback associated with the query that must be detached when the query
-    // is canceled.
+    // is canceled
     callback: Option<Arc<Mutex<BrowserSideRouterCallback>>>,
-    // Handler that should be notified if the query is automatically canceled.
+    // Handler to notify when the query is canceled automatically
     handler: Option<(HandlerId, Arc<dyn BrowserSideHandler>)>,
 }
 
@@ -473,11 +459,9 @@ pub struct BrowserSideRouter {
 }
 
 impl BrowserSideRouter {
-    /// Retrieve a QueryInfo object from the map based on the browser-side query
-    /// ID. If |always_remove| is true then the QueryInfo object will always be
-    /// removed from the map. Othewise, the QueryInfo object will only be removed
-    /// if the query is non-persistent. If |removed| is true the caller is
-    /// responsible for deleting the returned QueryInfo object.
+    /// Returns the query info under `browser_id` and the browser-side
+    /// `query_id`. The map drops the info when `always_remove` is true or the
+    /// query is not persistent.
     fn get_query_info(
         &self,
         browser_id: i32,
@@ -511,7 +495,7 @@ impl BrowserSideRouter {
         browser_query_info_map.find(browser_id, query_id, Some(&visitor))
     }
 
-    /// Called by CallbackImpl on success.
+    /// Handles the success of a query's callback (`BrowserSideRouterCallback`).
     fn on_callback_success(
         &self,
         browser_id: i32,
@@ -530,7 +514,7 @@ impl BrowserSideRouter {
         }
     }
 
-    /// Called by CallbackImpl on failure.
+    /// Handles the failure of a query's callback (`BrowserSideRouterCallback`).
     fn on_callback_failure(
         &self,
         browser_id: i32,
@@ -590,14 +574,14 @@ impl BrowserSideRouter {
 
         args.set_int(0, context_id);
         args.set_int(1, request_id);
-        args.set_bool(2, 0); // Indicates a failure result.
+        args.set_bool(2, 0); // A failure result
         args.set_int(3, error_code);
         args.set_string(4, Some(&CefString::from(error_message)));
 
         frame.send_process_message(ProcessId::RENDERER, &mut message);
     }
 
-    /// Cancel a query that has not been sent to a handler.
+    /// Cancels a query that has not been sent to a handler.
     fn cancel_unhandled_query(
         &self,
         browser: Option<Browser>,
@@ -615,7 +599,7 @@ impl BrowserSideRouter {
         );
     }
 
-    /// Cancel a query that has already been sent to a handler.
+    /// Cancels a query that has already been sent to a handler.
     fn cancel_query(&self, query_id: i64, query_info: BrowserSideQueryInfo, notify_renderer: bool) {
         if notify_renderer {
             self.send_query_failure(
@@ -632,7 +616,7 @@ impl BrowserSideRouter {
             handler.on_query_canceled(query_info.browser, query_info.frame, query_id);
         }
 
-        // Invalidate the callback.
+        // Invalidate the callback
         if let Some(callback) = query_info.callback {
             if let Ok(mut callback) = callback.lock() {
                 callback.detach();
@@ -640,9 +624,8 @@ impl BrowserSideRouter {
         }
     }
 
-    /// Cancel all pending queries associated with either |browser| or |handler|.
-    /// If both |browser| and |handler| are NULL all pending queries will be
-    /// canceled. Set |notify_renderer| to true if the renderer should be notified.
+    /// Cancels all pending queries of `browser` or `handler`. With neither every
+    /// pending query is canceled. `notify_renderer` tells the renderer as well.
     fn cancel_pending_for(
         &self,
         browser: Option<Browser>,
@@ -703,16 +686,16 @@ impl BrowserSideRouter {
         };
 
         if let Some(browser) = browser {
-            // Cancel all queries associated with the specified browser.
+            // Cancel all queries of `browser`
             browser_query_info_map.find_browser_all(browser.identifier(), &visitor);
         } else {
-            // Cancel all queries for all browsers.
+            // Cancel all queries for all browsers
             browser_query_info_map.find_all(&visitor);
         }
     }
 
-    /// Cancel a query based on the renderer-side IDs. If |request_id| is
-    /// kReservedId all requests associated with |context_id| will be canceled.
+    /// Cancels a query by its renderer-side IDs. A `request_id` of `RESERVED_ID`
+    /// cancels all requests of `context_id`.
     fn cancel_pending_request(&self, browser_id: i32, context_id: i32, request_id: i32) {
         let (Some(router), Ok(mut browser_query_info_map)) =
             (self.weak_self.upgrade(), self.browser_query_info_map.lock())
@@ -741,7 +724,7 @@ impl BrowserSideRouter {
                     if self.request_id == RESERVED_ID {
                         ControlFlow::Continue(BrowserInfoMapVisitorResult::RemoveEntry)
                     } else {
-                        // Stop iterating if only canceling a single request.
+                        // Stop iterating when canceling a single request
                         ControlFlow::Break(BrowserInfoMapVisitorResult::RemoveEntry)
                     }
                 } else {
@@ -763,7 +746,7 @@ impl BrowserSideRouter {
 impl MessageRouterBrowserSide for BrowserSideRouter {
     type Callback = BrowserSideRouterCallback;
 
-    /// Create a new router with the specified configuration.
+    /// New router with `config`.
     fn new(config: MessageRouterConfig) -> Arc<Self> {
         Arc::new_cyclic(|weak_self| {
             let query_message_name = format!("{}{MESSAGE_SUFFIX}", config.js_query_function);
@@ -780,9 +763,8 @@ impl MessageRouterBrowserSide for BrowserSideRouter {
         })
     }
 
-    /// Add a new query handler. If |first| is true it will be added as the first
-    /// handler, otherwise it will be added as the last handler. Must be called on
-    /// the browser process UI thread.
+    /// Adds a query handler as the first handler when `first` is true and as
+    /// the last handler otherwise. Call it on the browser process UI thread.
     fn add_handler(&self, handler: Arc<dyn BrowserSideHandler>, first: bool) -> Option<HandlerId> {
         debug_assert_ne!(currently_on(ThreadId::UI), 0);
         let handler_id = if first {
@@ -800,12 +782,10 @@ impl MessageRouterBrowserSide for BrowserSideRouter {
         Some(handler_id)
     }
 
-    /// Remove an existing query handler. Any pending queries associated with the
-    /// handler will be canceled. Handler::OnQueryCanceled will be called and the
-    /// associated JavaScript onFailure callback will be executed with an error
-    /// code of -1. Returns true if the handler is removed successfully or false
-    /// if the handler is not found. Must be called on the browser process UI
-    /// thread.
+    /// Removes a query handler and cancels its pending queries. The handler's
+    /// `on_query_canceled` runs and the associated JavaScript `onFailure`
+    /// callback gets an error code of -1. Returns whether the handler was found
+    /// and removed. Call it on the browser process UI thread.
     fn remove_handler(&self, handler_id: HandlerId) -> bool {
         debug_assert_ne!(currently_on(ThreadId::UI), 0);
         let Ok(mut handlers) = self.handlers.lock() else {
@@ -847,11 +827,10 @@ impl MessageRouterBrowserSide for BrowserSideRouter {
         }
     }
 
-    /// Cancel all pending queries associated with either |browser| or |handler|.
-    /// If both |browser| and |handler| are NULL all pending queries will be
-    /// canceled. Handler::OnQueryCanceled will be called and the associated
-    /// JavaScript onFailure callback will be executed in all cases with an error
-    /// code of -1.
+    /// Cancels all pending queries of `browser` or `handler_id`. With neither
+    /// every pending query is canceled. The handler's `on_query_canceled` runs
+    /// and the associated JavaScript `onFailure` callback gets an error code of
+    /// -1 in all cases.
     fn cancel_pending(&self, browser: Option<Browser>, handler_id: Option<HandlerId>) {
         let handler = handler_id.and_then(|handler_id| {
             let handlers = self.handlers.lock().ok()?;
@@ -862,9 +841,8 @@ impl MessageRouterBrowserSide for BrowserSideRouter {
         self.cancel_pending_for(browser, handler, true);
     }
 
-    /// Returns the number of queries currently pending for the specified
-    /// |browser| and/or |handler|. Either or both values may be empty. Must be
-    /// called on the browser process UI thread.
+    /// Returns the number of queries pending for `browser` and `handler_id`.
+    /// Either or both may be `None`. Call it on the browser process UI thread.
     fn pending_count(&self, browser: Option<Browser>, handler_id: Option<HandlerId>) -> usize {
         debug_assert_ne!(currently_on(ThreadId::UI), 0);
         let Ok(mut browser_query_info_map) = self.browser_query_info_map.lock() else {
@@ -882,7 +860,7 @@ impl MessageRouterBrowserSide for BrowserSideRouter {
         });
 
         if let Some(handler_id) = handler_id {
-            // Need to iterate over each QueryInfo object to test the handler.
+            // Test the handler of each query info
             struct Visitor {
                 handler_id: HandlerId,
                 count: AtomicUsize,
@@ -922,45 +900,44 @@ impl MessageRouterBrowserSide for BrowserSideRouter {
 
             visitor.count.load(Ordering::Relaxed)
         } else if let Some(browser) = browser {
-            // Count queries associated with the specified browser.
+            // Count the queries of `browser`
             browser_query_info_map.browser_len(browser.identifier())
         } else {
-            // Count all queries for all browsers.
+            // Count all queries for all browsers
             browser_query_info_map.len()
         }
     }
 }
 
 impl MessageRouterBrowserSideHandlerCallbacks for BrowserSideRouter {
-    /// Call from CefLifeSpanHandler::OnBeforeClose. Any pending queries
-    /// associated with |browser| will be canceled and Handler::OnQueryCanceled
-    /// will be called. No JavaScript callbacks will be executed since this
-    /// indicates destruction of the browser.
+    /// Cancels the pending queries of `browser` and calls `on_query_canceled`
+    /// of their handlers. Call it from `CefLifeSpanHandler::OnBeforeClose`. No
+    /// JavaScript callback runs; the browser is being destroyed.
     fn on_before_close(&self, browser: Option<Browser>) {
         self.cancel_pending_for(browser, None, false);
     }
 
-    /// Call from CefRequestHandler::OnRenderProcessTerminated. Any pending
-    /// queries associated with |browser| will be canceled and
-    /// Handler::OnQueryCanceled will be called. No JavaScript callbacks will be
-    /// executed since this indicates destruction of the context.
+    /// Cancels the pending queries of `browser` and calls `on_query_canceled`
+    /// of their handlers. Call it from
+    /// `CefRequestHandler::OnRenderProcessTerminated`. No JavaScript callback
+    /// runs; the context is being destroyed.
     fn on_render_process_terminated(&self, browser: Option<Browser>) {
         self.cancel_pending_for(browser, None, false);
     }
 
-    /// Call from CefRequestHandler::OnBeforeBrowse only if the navigation is
-    /// allowed to proceed. If |frame| is the main frame then any pending queries
-    /// associated with |browser| will be canceled and Handler::OnQueryCanceled
-    /// will be called. No JavaScript callbacks will be executed since this
-    /// indicates destruction of the context.
+    /// Cancels the pending queries of `browser` when `frame` is the main frame
+    /// and calls `on_query_canceled` of their handlers. Call it from
+    /// `CefRequestHandler::OnBeforeBrowse` only when the navigation may
+    /// proceed. No JavaScript callback runs; the context is being destroyed.
     fn on_before_browse(&self, browser: Option<Browser>, frame: Option<Frame>) {
         if frame.map(|frame| frame.is_main() != 0).unwrap_or(false) {
             self.cancel_pending_for(browser, None, false);
         }
     }
 
-    /// Call from CefClient::OnProcessMessageReceived. Returns true if the message
-    /// is handled by this router or false otherwise.
+    /// Handles a process message for the router. Call it from
+    /// `CefClient::OnProcessMessageReceived`. Returns whether this router
+    /// handled the message.
     fn on_process_message_received(
         &self,
         browser: Option<Browser>,
@@ -1062,9 +1039,8 @@ impl MessageRouterBrowserSideHandlerCallbacks for BrowserSideRouter {
                     }
                 });
             if let Some(handler) = handler {
-                // Persist the query information until the callback executes.
-                // It's safe to do this here because the callback will execute
-                // asynchronously.
+                // Persist the query information until the callback executes;
+                // the callback executes asynchronously after this
                 let query_info = BrowserSideQueryInfo {
                     browser,
                     frame,
@@ -1081,7 +1057,7 @@ impl MessageRouterBrowserSideHandlerCallbacks for BrowserSideRouter {
                     callback.detach();
                 }
 
-                // No one chose to handle the query so cancel it.
+                // No handler took the query; cancel it
                 self.cancel_unhandled_query(browser, frame, content.context_id, content.request_id);
             }
 
@@ -1124,14 +1100,14 @@ wrap_task! {
     }
 }
 
-/// Structure representing a pending request.
+/// Pending request.
 #[derive(Clone, Default)]
 pub struct RendererSideRequestInfo {
-    /// True if the request is persistent.
+    /// Whether the request is persistent.
     is_persistent: bool,
-    /// Success callback function. May be [`None`].
+    /// Success callback function (may be [`None`]).
     success_callback: Option<V8Value>,
-    /// Failure callback function. May be [`None`].
+    /// Failure callback function (may be [`None`]).
     failure_callback: Option<V8Value>,
 }
 
@@ -1147,10 +1123,9 @@ pub struct RendererSideRouter {
 }
 
 impl RendererSideRouter {
-    /// Retrieve a RequestInfo object from the map based on the renderer-side
-    /// IDs. If |always_remove| is true then the RequestInfo object will always be
-    /// removed from the map. Othewise, the RequestInfo object will only be removed
-    /// if the query is non-persistent.
+    /// Returns the request info under `browser_id` and the renderer-side
+    /// `context_id` and `request_id`. The map drops the info when
+    /// `always_remove` is true or the query is not persistent.
     fn get_request_info(
         &self,
         browser_id: i32,
@@ -1185,7 +1160,7 @@ impl RendererSideRouter {
         browser_request_info_map.find(browser_id, (context_id, request_id), Some(&visitor))
     }
 
-    /// Returns the new request ID.
+    /// Sends a query and returns its new request ID.
     fn send_query(
         &self,
         browser: Option<Browser>,
@@ -1232,9 +1207,9 @@ impl RendererSideRouter {
         request_id
     }
 
-    /// If |request_id| is kReservedId all requests associated with |context_id|
-    /// will be canceled, otherwise only the specified |request_id| will be
-    /// canceled. Returns true if any request was canceled.
+    /// Cancels request `request_id` of `context_id` (all requests of
+    /// `context_id` when `request_id` is `RESERVED_ID`). Returns whether any
+    /// request was canceled.
     fn send_cancel(
         &self,
         browser: Option<Browser>,
@@ -1252,7 +1227,7 @@ impl RendererSideRouter {
         };
 
         let cancel_count = if request_id != RESERVED_ID {
-            // Cancel a single request.
+            // Cancel a single request
             if self
                 .get_request_info(browser_id, context_id, request_id, true)
                 .is_some()
@@ -1262,7 +1237,7 @@ impl RendererSideRouter {
                 0
             }
         } else {
-            // Cancel all requests with the specified context ID.
+            // Cancel all requests of `context_id`
             struct Visitor {
                 context_id: i32,
                 cancel_count: AtomicUsize,
@@ -1343,8 +1318,8 @@ impl RendererSideRouter {
                     return;
                 }
 
-                // CEF's official builds enable the V8 sandbox, under which an
-                // ArrayBuffer over external memory is never created
+                // CEF's official builds enable the V8 sandbox; an ArrayBuffer
+                // over external memory is never created under it
                 let value = v8_value_create_array_buffer_from_bytes(data);
 
                 context.exit();
@@ -1388,7 +1363,7 @@ impl RendererSideRouter {
     fn create_id_for_context(&self, context: V8Context) -> i32 {
         debug_assert_ne!(currently_on(ThreadId::RENDERER), 0);
 
-        // The context should not already have an associated ID.
+        // The context should not already have an associated ID
         debug_assert_eq!(self.get_id_for_context(context.clone(), false), RESERVED_ID);
 
         let (Ok(mut context_id_generator), Ok(mut context_map)) =
@@ -1434,7 +1409,7 @@ impl RendererSideRouter {
 }
 
 impl MessageRouterRendererSide for RendererSideRouter {
-    /// Create a new router with the specified configuration.
+    /// New router with `config`.
     fn new(config: MessageRouterConfig) -> Arc<Self> {
         let query_message_name = format!("{}{MESSAGE_SUFFIX}", config.js_query_function);
         let cancel_message_name = format!("{}{MESSAGE_SUFFIX}", config.js_cancel_function);
@@ -1450,8 +1425,8 @@ impl MessageRouterRendererSide for RendererSideRouter {
         })
     }
 
-    /// Returns the number of queries currently pending for the specified
-    /// |browser| and/or |context|. Either or both values may be empty.
+    /// Returns the number of queries pending for `browser` and `context`.
+    /// Either or both may be `None`.
     fn pending_count(&self, browser: Option<Browser>, context: Option<V8Context>) -> usize {
         debug_assert_ne!(currently_on(ThreadId::RENDERER), 0);
         let Ok(mut browser_request_info_map) = self.browser_request_info_map.lock() else {
@@ -1464,11 +1439,11 @@ impl MessageRouterRendererSide for RendererSideRouter {
         if let Some(context) = context {
             let context_id = self.get_id_for_context(context, false);
             if context_id == RESERVED_ID {
-                // Nothing associated with the specified context.
+                // Nothing associated with `context`
                 return 0;
             }
 
-            // Need to iterate over each RequestInfo object to test the context.
+            // Test the context of each request info
             struct Visitor {
                 context_id: i32,
                 count: AtomicUsize,
@@ -1510,8 +1485,8 @@ impl MessageRouterRendererSide for RendererSideRouter {
 }
 
 impl MessageRouterRendererSideHandlerCallbacks for RendererSideRouter {
-    /// Call from CefRenderProcessHandler::OnContextCreated. Registers the
-    /// JavaScripts functions with the new context.
+    /// Registers the JavaScript functions with the new `context`. Call it from
+    /// `CefRenderProcessHandler::OnContextCreated`.
     fn on_context_created(
         &self,
         _browser: Option<Browser>,
@@ -1520,7 +1495,7 @@ impl MessageRouterRendererSideHandlerCallbacks for RendererSideRouter {
     ) {
         debug_assert_ne!(currently_on(ThreadId::RENDERER), 0);
 
-        // Register function handlers with the 'window' object.
+        // Register function handlers with the `window` object
         let Some(window) = context.and_then(|context| context.global()) else {
             return;
         };
@@ -1541,14 +1516,14 @@ impl MessageRouterRendererSideHandlerCallbacks for RendererSideRouter {
         )
         .into();
 
-        // Add the query function.
+        // Add the query function
         let name = CefString::from(self.config.js_query_function.as_str());
         let mut query_func = v8_value_create_function(&name, &mut handler);
         if let Some(query_func) = query_func.as_mut() {
             window.set_value_bykey(Some(&name), query_func, attributes);
         }
 
-        // Add the cancel function.
+        // Add the cancel function
         let name = CefString::from(self.config.js_cancel_function.as_str());
         let mut cancel_func = v8_value_create_function(&name, &mut handler);
         if let Some(cancel_func) = cancel_func.as_mut() {
@@ -1556,9 +1531,9 @@ impl MessageRouterRendererSideHandlerCallbacks for RendererSideRouter {
         }
     }
 
-    /// Call from CefRenderProcessHandler::OnContextReleased. Any pending queries
-    /// associated with the released context will be canceled and
-    /// Handler::OnQueryCanceled will be called in the browser process.
+    /// Cancels the pending queries of the released `context`; their handlers'
+    /// `on_query_canceled` runs in the browser process. Call it from
+    /// `CefRenderProcessHandler::OnContextReleased`.
     fn on_context_released(
         &self,
         browser: Option<Browser>,
@@ -1567,18 +1542,19 @@ impl MessageRouterRendererSideHandlerCallbacks for RendererSideRouter {
     ) {
         debug_assert_ne!(currently_on(ThreadId::RENDERER), 0);
 
-        // Get the context ID and remove the context from the map.
+        // Get the context ID and remove the context from the map
         let context_id = context
             .map(|context| self.get_id_for_context(context, true))
             .unwrap_or(RESERVED_ID);
         if context_id != RESERVED_ID {
-            // Cancel all pending requests for the context.
+            // Cancel all pending requests for the context
             self.send_cancel(browser, frame, context_id, RESERVED_ID);
         }
     }
 
-    /// Call from CefRenderProcessHandler::OnProcessMessageReceived. Returns true
-    /// if the message is handled by this router or false otherwise.
+    /// Handles a process message for the router. Call it from
+    /// `CefRenderProcessHandler::OnProcessMessageReceived`. Returns whether
+    /// this router handled the message.
     fn on_process_message_received(
         &self,
         browser: Option<Browser>,

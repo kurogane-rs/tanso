@@ -28,7 +28,7 @@ struct Args {
     /// Mirror of CEF's builds.
     #[arg(short, long, default_value_t = tanso_download::default_download_url())]
     mirror_url: String,
-    /// Release channel: stable or beta.
+    /// Release channel (stable or beta).
     #[arg(short, long, default_value = "stable")]
     channel: Channel,
     /// Move the workspace to the newest version when it is newer.

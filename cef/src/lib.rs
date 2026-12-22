@@ -28,17 +28,19 @@ pub use rc::Rc as _;
 
 pub use tanso_sys as sys;
 
-/// Held around every call to CEF's ID mappers. They share tables CEF fills on
-/// first use and two threads calling them at once can crash (seen on macOS).
-/// The lock guards no Rust data; a poisoned lock is taken as it is.
+/// Lock held around every call to CEF's ID mappers.
+///
+/// The mappers share tables CEF fills on first use and two threads calling
+/// them at once can crash (seen on macOS). The lock guards no Rust data; a
+/// poisoned lock is taken as it is.
 static ID_MAPPERS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub const SEEK_SET: i32 = 0;
 pub const SEEK_CUR: i32 = 1;
 pub const SEEK_END: i32 = 2;
 
-/// Loads libcef once for the tests. Loading sets the API version, which
-/// every other call needs first.
+/// Loads libcef once for the tests. Loading sets the API version every
+/// other call needs first.
 #[cfg(test)]
 fn test_init_cef() {
     use std::sync::Once;

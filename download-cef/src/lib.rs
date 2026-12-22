@@ -14,6 +14,7 @@ use std::{
     thread,
     time::Duration,
 };
+use xz2::read::XzDecoder;
 
 #[macro_use]
 extern crate thiserror;
@@ -67,7 +68,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 /// Rust target CEF publishes builds for.
 struct Target {
     triple: &'static str,
-    /// CEF's platform name, such as `windows64`.
+    /// CEF's platform name (`windows64` for example).
     platform: &'static str,
     os: &'static str,
     arch: &'static str,
@@ -136,14 +137,14 @@ pub fn supported_targets() -> impl Iterator<Item = &'static str> {
     TARGETS.iter().map(|target| target.triple)
 }
 
-/// Returns CEF's platform name for a Rust target, such as `windows64` for
-/// `x86_64-pc-windows-msvc`.
+/// Returns CEF's platform name for the Rust target `target` (`windows64` for
+/// `x86_64-pc-windows-msvc` for example).
 pub fn cef_platform_name(target: &str) -> Result<&'static str> {
     find_target(target).map(|target| target.platform)
 }
 
-/// Returns the CEF version a crate version's build metadata names, `154.0.33`
-/// in `154.4.0+154.0.33`; a version without build metadata names itself.
+/// Returns the CEF version the build metadata of `version` names (`154.0.33`
+/// in `154.4.0+154.0.33`). A version without build metadata names itself.
 pub fn default_version(version: &str) -> String {
     version
         .split_once('+')
@@ -154,21 +155,25 @@ pub fn default_version(version: &str) -> String {
 /// CEF build an installation's `archive.json` names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Archive {
-    /// CEF version, such as `154.0.33`.
+    /// CEF version (`154.0.33` for example).
     pub cef_version: String,
-    /// Chromium version, such as `154.0.8037.94`.
+    /// Chromium version (`154.0.8037.94` for example).
     pub chromium_version: String,
-    /// CEF platform name, such as `windows64`.
+    /// CEF platform name (`windows64` for example).
     pub platform: String,
     /// Archive file name.
     pub name: String,
 }
 
 impl Archive {
-    /// Parses a CEF archive name, such as
-    /// `cef_binary_154.0.33+ga03e714+chromium-154.0.8037.94_windows64_minimal.tar.bz2`.
+    /// Parses a CEF archive name such as
+    /// `cef_binary_154.0.33+ga03e714+chromium-154.0.8037.94_windows64_minimal.tar.bz2`
+    /// or `.tar.xz`.
     fn parse(name: &str) -> Option<Self> {
-        let stem = name.strip_suffix(".tar.bz2").unwrap_or(name);
+        let stem = name
+            .strip_suffix(".tar.xz")
+            .or_else(|| name.strip_suffix(".tar.bz2"))
+            .unwrap_or(name);
         let (cef_version, rest) = stem.strip_prefix("cef_binary_")?.split_once('+')?;
         let (_commit, rest) = rest.split_once("+chromium-")?;
         let (chromium_version, rest) = rest.split_once('_')?;
@@ -210,7 +215,7 @@ pub fn read_archive_json(dir: &Path) -> Result<Option<Archive>> {
 /// `cef_version` (such as `154.0.33`) for `target`.
 ///
 /// libcef is loaded at run time and must be the build the bindings were
-/// generated from, so an older or newer archive is refused.
+/// generated from; an older or newer archive is refused.
 pub fn check_archive_json(dir: &Path, cef_version: &str, target: &str) -> Result<Archive> {
     let platform = cef_platform_name(target)?;
     let archive = read_archive_json(dir)?.ok_or_else(|| Error::NoArchiveJson {
@@ -278,7 +283,7 @@ impl Display for Channel {
     }
 }
 
-/// CEF's build index, each platform's builds by CEF's platform name.
+/// CEF's build index holding each platform's builds by CEF's platform name.
 #[derive(Deserialize, Serialize, Default)]
 #[serde(transparent)]
 pub struct CefIndex {
@@ -326,8 +331,8 @@ impl CefPlatform {
     }
 }
 
-/// Returns the numbers of a CEF version, `[154, 0, 33]` for
-/// `154.0.33+ga03e714+chromium-154.0.8037.94`.
+/// Returns the numbers of `cef_version` (`[154, 0, 33]` for
+/// `154.0.33+ga03e714+chromium-154.0.8037.94`).
 fn numeric_version(cef_version: &str) -> Option<Vec<u64>> {
     let version = cef_version
         .split_once('+')
@@ -546,14 +551,20 @@ where
     if show_progress {
         println!("Extracting archive: {}", archive.display());
     }
-    let decoder = BzDecoder::new(BufReader::new(File::open(archive)?));
-    tar::Archive::new(decoder).unpack(&location)?;
-
-    let extracted_dir = archive
+    let name = archive
         .file_name()
         .and_then(|name| name.to_str())
-        .and_then(|name| name.strip_suffix(".tar.bz2"))
         .ok_or_else(|| Error::InvalidArchiveFile(archive.display().to_string()))?;
+    let file = BufReader::new(File::open(archive)?);
+    let (extracted_dir, decoder): (&str, Box<dyn Read>) =
+        if let Some(name) = name.strip_suffix(".tar.xz") {
+            (name, Box::new(XzDecoder::new(file)))
+        } else if let Some(name) = name.strip_suffix(".tar.bz2") {
+            (name, Box::new(BzDecoder::new(file)))
+        } else {
+            return Err(Error::InvalidArchiveFile(archive.display().to_string()));
+        };
+    tar::Archive::new(decoder).unpack(&location)?;
     let extracted_dir = location.as_ref().join(extracted_dir);
 
     let os_and_arch = OsAndArch::try_from(target)?;
@@ -581,7 +592,7 @@ where
         }
     }
 
-    // Build files for update-bindings, then CEF's notices
+    // Build files for update-bindings and CEF's notices
     for name in [
         "CMakeLists.txt",
         "cmake",
@@ -597,7 +608,7 @@ where
         println!("Moved contents to: {}", cef_dir.display());
     }
 
-    // Cleanup whatever is left in the extracted directory.
+    // Clean up whatever is left in the extracted directory
     let old_dir = extracted_dir
         .parent()
         .map(|parent| parent.join(format!("extracted_{os}_{arch}")))
@@ -611,15 +622,18 @@ where
     Ok(cef_dir)
 }
 
-/// Where every project of the user that builds with tanso finds its CEF,
-/// `tanso/cef` under the local data directory (`~/.local/share`,
-/// `%LOCALAPPDATA%`, `~/Library/Application Support`). `tanso_sys::cef_install_dir`
-/// names the same place at run time.
+/// Returns the directory where every project of the user that builds with
+/// tanso finds its CEF.
+///
+/// It is `tanso/cef` under the local data directory (`~/.local/share`,
+/// `%LOCALAPPDATA%` or `~/Library/Application Support`).
+/// `tanso_sys::cef_install_dir` names the same place at run time.
 pub fn cef_install_root() -> Option<PathBuf> {
     dirs::data_local_dir().map(|dir| dir.join("tanso").join("cef"))
 }
 
-/// The distribution of `cef_version` for `os_arch` under [`cef_install_root`].
+/// Returns the directory of the distribution of `cef_version` for `os_arch`
+/// under [`cef_install_root`].
 pub fn cef_install_dir(cef_version: &str, os_arch: &OsAndArch) -> Option<PathBuf> {
     cef_install_root().map(|root| root.join(cef_version).join(os_arch.to_string()))
 }
@@ -747,7 +761,7 @@ pub const DEFAULT_TARGET: &str = "aarch64-apple-darwin";
 mod tests {
     use super::*;
 
-    /// A build of `cef_version` on `channel`, as CEF's index lists it.
+    /// Build of `cef_version` on `channel` as CEF's index lists it.
     fn build(channel: Channel, cef_version: &str) -> CefVersion {
         CefVersion {
             channel,
@@ -788,7 +802,7 @@ mod tests {
         assert!("nightly".parse::<Channel>().is_err());
     }
 
-    /// A fresh directory under the system's temporary directory.
+    /// Creates a fresh directory under the system's temporary directory.
     fn tmp(test: &str) -> PathBuf {
         let dir =
             std::env::temp_dir().join(format!("tanso-download-{}-{test}", std::process::id()));
@@ -797,7 +811,8 @@ mod tests {
         dir
     }
 
-    /// A distribution whose `archive.json` names CEF `cef_version` for `platform`.
+    /// Creates a distribution whose `archive.json` names CEF `cef_version` for
+    /// `platform`.
     fn distribution(test: &str, cef_version: &str, platform: &str) -> PathBuf {
         let dir = tmp(test);
         let name = format!(
@@ -814,7 +829,11 @@ mod tests {
     #[test]
     fn an_archive_name_parses_with_or_without_its_extension() {
         let name = "cef_binary_154.0.33+ga03e714+chromium-154.0.8037.94_windows64_minimal";
-        for name in [name.to_string(), format!("{name}.tar.bz2")] {
+        for name in [
+            name.to_string(),
+            format!("{name}.tar.bz2"),
+            format!("{name}.tar.xz"),
+        ] {
             let archive = Archive::parse(&name).unwrap();
             assert_eq!(archive.cef_version, "154.0.33");
             assert_eq!(archive.chromium_version, "154.0.8037.94");
@@ -823,6 +842,7 @@ mod tests {
         }
 
         assert_eq!(Archive::parse("random.tar.bz2"), None);
+        assert_eq!(Archive::parse("random.tar.xz"), None);
         assert_eq!(
             Archive::parse("cef_binary_154.0.33_windows64_minimal"),
             None

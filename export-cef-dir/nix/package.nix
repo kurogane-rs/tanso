@@ -1,5 +1,6 @@
 {
   stdenv,
+  fetchurl,
   cef-binary,
   version ? cef-binary.version,
   gitRevision ? cef-binary.gitRevision,
@@ -14,22 +15,27 @@ with builtins; let
     aarch64-linux = "linuxarm64";
     x86_64-linux = "linux64";
   };
-  filename = "cef_binary_${version}+g${gitRevision}+chromium-${chromiumVersion}_${cefArch}_minimal.tar.bz2";
-  src = fetchurl "https://cef-builds.spotifycdn.com/${filename}";
+  filename = "cef_binary_${version}+g${gitRevision}+chromium-${chromiumVersion}_${cefArch}_minimal.tar.xz";
+  source = builtins.fetchurl "https://cef-builds.spotifycdn.com/${filename}";
   srcHashes = {
     ${stdenv.hostPlatform.system} = convertHash {
-      hash = (hashFile "sha256" src);
+      hash = (hashFile "sha256" source);
       hashAlgo = "sha256";
       toHashFormat = "sri";
     };
   };
-  cef = cef-binary.override {
+  cef = (cef-binary.override {
     inherit
       version
       gitRevision
       chromiumVersion
       srcHashes;
-  };
+  }).overrideAttrs (old: {
+    src = fetchurl {
+      url = "https://cef-builds.spotifycdn.com/${filename}";
+      hash = srcHashes.${stdenv.hostPlatform.system};
+    };
+  });
 
   releaseDir = "${cef}/Release";
   linkReleaseDir = dir: ''ln -s "${releaseDir}/${dir}" "$out/${dir}"'';

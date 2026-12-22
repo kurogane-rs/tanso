@@ -1,4 +1,4 @@
-//! String module
+//! CEF strings and string collections.
 
 use std::{
     collections::BTreeSet,
@@ -233,7 +233,7 @@ impl Drop for CefStringUserfreeWide {
 
 /// CEF's three string structs.
 trait CefStr {
-    /// The empty string, all zeroes.
+    /// Empty string of all zeroes.
     fn empty() -> Self;
 }
 
@@ -261,10 +261,10 @@ impl CefStr for _cef_string_wide_t {
     }
 }
 
-/// The output of one of CEF's string conversions.
+/// Returns the output of one of CEF's string conversions.
 ///
 /// CEF writes its best result whatever it reports about the input's
-/// validity, so the output is kept either way and freed with its string.
+/// validity; the output is kept either way and freed with its string.
 fn converted<T: CefStr>(convert: impl FnOnce(*mut T)) -> T {
     let mut data = T::empty();
     convert(&mut data);
@@ -342,7 +342,7 @@ impl<'a, T> From<&'a mut CefStringData<T>> for Option<&'a mut T> {
     }
 }
 
-/// See [_cef_string_utf8_t] for more documentation.
+/// CEF's UTF-8 string. See [_cef_string_utf8_t] for more documentation.
 #[derive(Clone)]
 pub struct CefStringUtf8(CefStringData<_cef_string_utf8_t>);
 
@@ -431,7 +431,8 @@ impl From<CefStringUtf8> for _cef_string_utf8_t {
 }
 
 impl CefStringUtf8 {
-    /// The string as a `str`, `None` when it is empty or not valid UTF-8.
+    /// Returns the string as a `str` (`None` when it is empty or not valid
+    /// UTF-8).
     pub fn as_str(&self) -> Option<&str> {
         std::str::from_utf8(self.as_slice()?).ok()
     }
@@ -493,7 +494,7 @@ impl Display for CefStringUtf8 {
     }
 }
 
-/// See [_cef_string_utf16_t] for more documentation.
+/// CEF's UTF-16 string. See [_cef_string_utf16_t] for more documentation.
 #[derive(Clone, Default)]
 pub struct CefStringUtf16(CefStringData<_cef_string_utf16_t>);
 
@@ -521,7 +522,7 @@ impl From<&str> for CefStringUtf16 {
 }
 
 impl From<&[u16]> for CefStringUtf16 {
-    /// Copies UTF-16 code units as they are, an unpaired surrogate included.
+    /// Copies UTF-16 code units as they are (an unpaired surrogate included).
     fn from(value: &[u16]) -> Self {
         Self(CefStringData::Clear(unsafe {
             let mut data = mem::zeroed();
@@ -654,7 +655,7 @@ impl Display for CefStringUtf16 {
     }
 }
 
-/// See [_cef_string_wide_t] for more documentation.
+/// CEF's wide string. See [_cef_string_wide_t] for more documentation.
 #[derive(Clone, Default)]
 pub struct CefStringWide(CefStringData<_cef_string_wide_t>);
 
@@ -804,7 +805,7 @@ enum CefStringCollection<T> {
 }
 
 impl<T> CefStringCollection<T> {
-    /// The CEF collection this value refers to, if any.
+    /// CEF collection this value refers to (if any).
     fn handle(&self) -> Option<NonNull<T>> {
         match self {
             Self::BorrowedMut(handle) | Self::Free(handle) => *handle,
@@ -856,7 +857,7 @@ impl<'a, T> From<&'a mut CefStringCollection<T>> for Option<&'a mut T> {
     }
 }
 
-/// See [_cef_string_list_t] for more documentation.
+/// CEF's string list. See [_cef_string_list_t] for more documentation.
 pub struct CefStringList(CefStringCollection<_cef_string_list_t>);
 
 impl CefStringList {
@@ -999,7 +1000,7 @@ impl Debug for CefStringList {
     }
 }
 
-/// See [_cef_string_map_t] for more documentation.
+/// CEF's string map. See [_cef_string_map_t] for more documentation.
 pub struct CefStringMap(CefStringCollection<_cef_string_map_t>);
 
 impl CefStringMap {
@@ -1021,8 +1022,8 @@ impl CefStringMap {
     }
 }
 
-/// A clone owns a copy of the map, built by appending each pair to a new
-/// one (CEF has no copy function for maps).
+/// A clone owns a copy of the map. CEF has no copy function for maps; the
+/// copy is a new map with each pair appended.
 impl Clone for CefStringMap {
     fn clone(&self) -> Self {
         let Some(map) = self.0.handle() else {
@@ -1171,7 +1172,8 @@ impl Debug for CefStringMap {
     }
 }
 
-/// See [_cef_string_multimap_t] for more documentation.
+/// CEF's string multimap. See [_cef_string_multimap_t] for more
+/// documentation.
 pub struct CefStringMultimap(CefStringCollection<_cef_string_multimap_t>);
 
 impl CefStringMultimap {
@@ -1193,8 +1195,8 @@ impl CefStringMultimap {
     }
 }
 
-/// A clone owns a copy of the multimap, built by appending each pair to a new
-/// one (CEF has no copy function for multimaps).
+/// A clone owns a copy of the multimap. CEF has no copy function for
+/// multimaps; the copy is a new multimap with each pair appended.
 impl Clone for CefStringMultimap {
     fn clone(&self) -> Self {
         let Some(map) = self.0.handle() else {

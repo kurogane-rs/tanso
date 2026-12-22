@@ -55,9 +55,9 @@ struct TypeAliasRef<'a> {
 struct EnumRef<'a> {
     name: String,
     ty: Option<&'a syn::ItemEnum>,
-    /// The field of a flag set, bindgen's bitfield struct
+    /// Field of a flag set (bindgen's bitfield struct).
     flags: Option<&'a syn::Type>,
-    /// An enum's variants or a flag set's associated constants, in order
+    /// Variants of an enum or associated constants of a flag set in order.
     values: Vec<String>,
 }
 
@@ -91,14 +91,14 @@ struct FnArgRef<'a> {
 
 struct SignatureRef<'a> {
     name: String,
-    /// Calling convention bindgen declared, `stdcall` on 32-bit Windows
+    /// Calling convention bindgen declared (`stdcall` on 32-bit Windows).
     abi: String,
     inputs: Vec<FnArgRef<'a>>,
     output: Option<&'a syn::Type>,
     merged_params: OnceCell<Vec<MergedParam>>,
-    /// What CEF's C++ annotations say about the function (crate::annotations)
+    /// What CEF's C++ annotations say about the function (`crate::annotations`).
     annotation: Option<crate::annotations::Entry>,
-    /// The struct a method belongs to; none for a global function
+    /// Struct a method belongs to (none for a global function).
     owner: Option<String>,
 }
 
@@ -123,8 +123,9 @@ enum MergedParam {
 }
 
 impl SignatureRef<'_> {
-    /// Whether CEF never passes `param` (a parameter as the Rust argument names
-    /// it) as null, per its annotations (crate::annotations).
+    /// Returns whether CEF's annotations (`crate::annotations`) say CEF never
+    /// passes `param` as null. `param` is a parameter as the Rust argument
+    /// names it.
     fn requires(&self, param: &str) -> bool {
         self.annotation.as_ref().is_some_and(|entry| {
             entry
@@ -134,7 +135,7 @@ impl SignatureRef<'_> {
         })
     }
 
-    /// The pixel buffer `param` is, if it is one (PIXEL_BUFFERS).
+    /// Returns the pixel buffer `param` is (if it is one in `PIXEL_BUFFERS`).
     fn pixel_buffer(&self, param: &str) -> Option<&'static PixelBuffer> {
         let owner = self.owner.as_deref()?;
         PIXEL_BUFFERS.iter().find(|buffer| {
@@ -142,9 +143,9 @@ impl SignatureRef<'_> {
         })
     }
 
-    /// The Rust type of a parameter CEF never passes null: what its `Option`
-    /// holds. None for any other parameter. An array CEF requires may still
-    /// come empty; it is an empty slice then.
+    /// Returns the Rust type of a parameter CEF never passes null (what its
+    /// `Option` holds). None for any other parameter. An array CEF requires may
+    /// still come empty; it is an empty slice then.
     fn required_type(
         &self,
         param: &MergedParam,
@@ -173,9 +174,9 @@ impl SignatureRef<'_> {
         strip_option(&ty.get_argument_type(tree)?)
     }
 
-    /// `call`, the call of a Rust callback from its C shim, guarded as CEF's
-    /// own glue guards the call: a required argument that comes null skips
-    /// the callback and answers the default; a required array that comes
+    /// Returns `call` (the call of a Rust callback from its C shim) guarded as
+    /// CEF's own glue guards the call. A required argument that comes null
+    /// skips the callback and answers the default; a required array that comes
     /// null is empty.
     fn guarded_call(
         &self,
@@ -392,8 +393,8 @@ impl SignatureRef<'_> {
                                 _ => continue,
                             };
 
-                            // Remove the size argument and replace the buffer pointer argument with a
-                            // &[u8] or &mut &mut [u8] slice.
+                            // Remove the size argument and replace the buffer pointer
+                            // argument with a &[u8] or &mut &mut [u8] slice
                             Some(MergedParam::Buffer {
                                 slice_name: elem_name.clone(),
                                 slice_ty: ModifiedType {
@@ -436,8 +437,8 @@ impl SignatureRef<'_> {
                                 _ => continue,
                             };
 
-                            // Remove the size argument and replace the buffer pointer argument with a
-                            // &[elem_ty] or &mut &mut [elem_ty] slice.
+                            // Remove the size argument and replace the buffer pointer
+                            // argument with a &[elem_ty] or &mut &mut [elem_ty] slice
                             Some(MergedParam::Buffer {
                                 slice_name: elem_name.clone(),
                                 slice_ty: ModifiedType {
@@ -1939,9 +1940,9 @@ struct ParseTree<'a> {
 }
 
 impl ParseTree<'_> {
-    /// Whether C struct `cef_name` holds plain numbers only: no methods, no
-    /// pointer, no CEF type and no leading `size`. Such a struct's Rust type
-    /// has its layout, so CEF's arrays of it are borrowed as they are.
+    /// Returns whether C struct `cef_name` holds plain numbers only (no
+    /// methods, no pointer, no CEF type and no leading `size`). Such a struct's
+    /// Rust type has its layout; CEF's arrays of it are borrowed as they are.
     /// `Some(true)` when one of its numbers is a float.
     fn plain_struct(&self, cef_name: &str) -> Option<bool> {
         let s = self
@@ -1973,9 +1974,9 @@ impl ParseTree<'_> {
         Some(has_float)
     }
 
-    /// The body of a wrap macro example's impl block for `s`: each method a
-    /// client must implement, answering what the trait's defaults answer, or
-    /// a placeholder comment when there is none.
+    /// Returns the body of a wrap macro example's impl block for `s`. It holds
+    /// each method a client must implement answering what the trait's defaults
+    /// answer (or a placeholder comment when there is none).
     fn example_methods(&self, s: &StructDeclarationRef<'_>) -> String {
         let methods = s
             .methods
@@ -2926,7 +2927,7 @@ fn make_my_struct() -> {rust_name} {{
             }
 
             // A panic must not unwind across the C ABI into CEF. Catch it at
-            // the boundary and abort, which is defined where an unwind is not.
+            // the boundary and abort; an abort is defined where an unwind is not
             quote! {
                 extern #abi fn #name<I: #impl_trait, R: Rc>(#(#args),*) #output {
                     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
@@ -3490,8 +3491,8 @@ fn make_my_struct() -> {rust_name} {{
                 }
 
                 // A panic must not unwind across the C ABI into CEF. Catch it
-                // at the boundary and abort, which is defined where an unwind
-                // is not.
+                // at the boundary and abort; an abort is defined where an
+                // unwind is not
                 quote! {
                     extern #abi fn #name<I: #impl_trait, R: Rc>(#(#args),*) #output {
                         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
@@ -4222,7 +4223,7 @@ impl<'a> From<&'a syn::File> for ParseTree<'a> {
             })
             .collect();
 
-        // bindgen's extern "C" functions, or the functions calling through the
+        // Bindgen's extern "C" functions or the functions calling through the
         // loaded libcef that replace them (loader.rs)
         tree.global_function_declarations = value
             .items
@@ -4263,7 +4264,7 @@ impl<'a> From<&'a syn::File> for ParseTree<'a> {
                      ..
                  }| SignatureRef {
                     name: ident.to_string(),
-                    // libcef's exports, all of the C convention
+                    // All of libcef's exports use the C convention
                     abi: "C".to_owned(),
                     inputs: inputs
                         .iter()
@@ -4425,7 +4426,7 @@ fn make_snake_case_value_name(name: &str) -> String {
     name.from_case(Case::Camel).to_case(Case::Snake)
 }
 
-/// Integer types of a plain struct's fields (ParseTree::plain_struct).
+/// Returns the integer types of a plain struct's fields (`ParseTree::plain_struct`).
 fn integer_types() -> Vec<String> {
     vec![
         quote! { ::std::os::raw::c_char }.to_string(),
@@ -4452,7 +4453,7 @@ fn integer_types() -> Vec<String> {
     ]
 }
 
-/// Float types of a plain struct's fields (ParseTree::plain_struct).
+/// Returns the float types of a plain struct's fields (`ParseTree::plain_struct`).
 fn float_types() -> Vec<String> {
     vec![
         quote! { ::std::os::raw::c_float }.to_string(),
@@ -4462,7 +4463,7 @@ fn float_types() -> Vec<String> {
     ]
 }
 
-/// Rust tokens printed as a person writes them, for a doc example
+/// Returns `tokens` as a person writes them for a doc example
 /// (`& mut Browser` as `&mut Browser`).
 fn tidy_tokens(tokens: &str) -> String {
     let mut text = tokens.to_owned();
@@ -4489,7 +4490,7 @@ fn tidy_tokens(tokens: &str) -> String {
         .replace("  ", " ")
 }
 
-/// The type an `Option` holds.
+/// Returns the type the `Option` type `ty` holds.
 fn strip_option(ty: &proc_macro2::TokenStream) -> Option<proc_macro2::TokenStream> {
     let syn::Type::Path(syn::TypePath {
         qself: None, path, ..
@@ -4512,9 +4513,9 @@ fn strip_option(ty: &proc_macro2::TokenStream) -> Option<proc_macro2::TokenStrea
     }
 }
 
-/// A `void*` parameter that is a pixel buffer, BGRA at four bytes a pixel,
-/// whose size CEF passes as two other parameters. The Rust side takes it as
-/// a byte slice borrowed for the call. Its method returns nothing.
+/// A `void*` parameter that is a BGRA pixel buffer at four bytes a pixel.
+/// CEF passes its size as two other parameters. The Rust side takes it as a
+/// byte slice borrowed for the call. Its method returns nothing.
 struct PixelBuffer {
     owner: &'static str,
     method: &'static str,
@@ -4532,7 +4533,7 @@ const PIXEL_BUFFERS: &[PixelBuffer] = &[PixelBuffer {
 }];
 
 impl PixelBuffer {
-    /// The buffer's length in bytes, from the captured `arg_` values.
+    /// Returns the buffer's length in bytes from the captured `arg_` values.
     fn len(&self) -> proc_macro2::TokenStream {
         let width = format_ident!("arg_{}", self.width);
         let height = format_ident!("arg_{}", self.height);

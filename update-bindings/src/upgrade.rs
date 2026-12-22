@@ -8,22 +8,22 @@ use std::{
 };
 
 const TARGETS: &[&str] = &[
-    // macos
+    // macOS
     "aarch64-apple-darwin",
     "x86_64-apple-darwin",
-    // windows
+    // Windows
     "x86_64-pc-windows-msvc",
     "aarch64-pc-windows-msvc",
     "i686-pc-windows-msvc",
-    // linux
+    // Linux
     "x86_64-unknown-linux-gnu",
     "aarch64-unknown-linux-gnu",
     "arm-unknown-linux-gnueabi",
 ];
 
-// Opaque C handle structs that bindgen 0.73.2 otherwise emits without
-// `Copy, Clone`, but wrapper code passes by value when converting borrowed FFI
-// parameters. Add entries only for zero-sized opaque handle types.
+// Opaque C handle structs bindgen 0.73.2 emits without `Copy` and `Clone`
+// unless listed here; wrapper code passes them by value when converting
+// borrowed FFI parameters. Only zero-sized opaque handle types belong here
 const OPAQUE_STRING_COPY_HANDLES: &[&str] = &[
     "_cef_string_list_t",
     "_cef_string_map_t",
@@ -151,7 +151,8 @@ impl ParseCallbacks for OpaqueHandleDerives {
                 .lock()
                 .expect("opaque copy handle matches poisoned")
                 .insert(handle);
-            // Bindgen de-duplicates derives, so returning Copy/Clone here is safe even when bindgen already derives them.
+            // Bindgen deduplicates derives; Copy and Clone are safe to return
+            // when it derives them already
             vec!["Copy".into(), "Clone".into()]
         } else {
             Vec::new()

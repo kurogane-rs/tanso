@@ -4,6 +4,25 @@ All notable changes to tanso are recorded here, from the fork from cef-rs on. Th
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking.** CEF 156.0.35. macOS 13 is CEF's new floor. `PreferenceRegistrar` gains `set_default_preference` and `default_preference`, `Settings` gains the keychain names.
+- **Breaking.** A parameter CEF never passes null is a reference, not an `Option`, in both directions. The generator reads CEF's C++ annotations (`update-bindings/annotations.txt`): a parameter of a kind CEF's glue checks, and not marked optional, is required. A callback no longer unwraps its browser, frame or out-parameters, and a call takes `&x` where it took `Some(&x)`. The IME calls take their ranges as references, so a null range CEF would drop cannot be passed. A null CEF never sends skips the callback and answers its default, as CEF's own glue does.
+- **Breaking.** A client method C++ declares pure virtual has no default: `RenderHandler::view_rect` and `on_paint`, `ResourceHandler::cancel` and `response_headers`, `V8Handler::execute`, `Task::execute` and the other callbacks CEF requires. An empty `view_rect` crashed the browser process.
+- **Breaking.** `RenderHandler::on_paint` takes its pixels as a slice borrowed for the call, `width * height * 4` bytes, and both paint callbacks take their dirty rectangles as a slice. Neither allocates.
+- **Breaking.** A struct of plain numbers (`Rect`, `Point`, `Size`, `Range`, `Insets` and the like) is `#[repr(C)]`, `Copy` and `PartialEq` (`Eq` without floats), with its layout checked against CEF's at compile time; CEF's arrays of one are borrowed as they are.
+- **Breaking.** `DragData::clone` is `DragData::copy`, as CEF's other deep copies are; it clashed with `Clone::clone`.
+- **Breaking.** `WindowInfo::set_as_windowless` takes the parent as an `Option`; CEF allows none.
+- `StreamResourceHandler` implements `cancel`, which CEF requires.
+
+### Added
+
+- `tanso::osr`: an accelerated frame's GPU handles borrowed for the paint callback (`AcceleratedPaintInfo::shared_texture` on Windows, `io_surface` on macOS, `planes` and their `fd` on Linux).
+
+### Removed
+
+- **Breaking.** The `accelerated_osr` feature and `osr_texture_import`. It handed out CEF's pooled texture past the callback, which CEF forbids, its imports could not be copied from, and on Linux it leaked a memory allocation and a file descriptor each frame. `ash`, `wgpu`, `windows`, `objc2-metal`, `objc2-io-surface`, `objc2-foundation`, `libc` and `tracing` go with it.
+
 ## [154.5.0+154.0.33] - 2026-10-20
 
 The changes since 154.4.0. tanso takes over from tetsu in its code as well as its package names.

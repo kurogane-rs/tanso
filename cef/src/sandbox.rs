@@ -61,7 +61,7 @@ impl std::error::Error for SandboxError {
 type InitializeFn = unsafe extern "C" fn(argc: c_int, argv: *mut *mut c_char) -> *mut c_void;
 type DestroyFn = unsafe extern "C" fn(context: *mut c_void);
 
-/// Seatbelt sandbox of a helper process, left when dropped.
+/// Seatbelt sandbox of a helper process. Dropping it leaves the sandbox.
 pub struct Sandbox {
     initialize: InitializeFn,
     destroy: DestroyFn,
@@ -71,15 +71,15 @@ pub struct Sandbox {
     _lib: Library,
 }
 
-// SAFETY: the context is an opaque handle that only `cef_sandbox_destroy`
-// takes, from `Drop`; the functions are plain C entry points
+// SAFETY: the context is an opaque handle only `cef_sandbox_destroy` takes
+// (in `Drop`); the functions are plain C entry points
 unsafe impl Send for Sandbox {}
 
 // SAFETY: a shared reference reaches neither the context nor the functions
 unsafe impl Sync for Sandbox {}
 
 impl Sandbox {
-    /// Sandbox library, relative to the helper executable's directory.
+    /// Sandbox library relative to the helper executable's directory.
     const LIBCEF_SANDBOX_PATH: &str =
         "../../../Chromium Embedded Framework.framework/Libraries/libcef_sandbox.dylib";
 
@@ -88,7 +88,7 @@ impl Sandbox {
     pub fn new() -> Result<Self, SandboxError> {
         let exe = std::env::current_exe().map_err(SandboxError::CurrentExe)?;
 
-        // Beside the executable's own path, so a symlinked helper finds its bundle
+        // Beside the executable's own path; a symlinked helper finds its bundle
         let path = exe.with_file_name(Self::LIBCEF_SANDBOX_PATH);
 
         // SAFETY: the sandbox library's initializers need no prior state
@@ -112,9 +112,9 @@ impl Sandbox {
         })
     }
 
-    /// Enters the sandbox, before the helper loads the CEF framework.
+    /// Enters the sandbox before the helper loads the CEF framework.
     ///
-    /// A failed attempt is never repeated, since a partly initialized seatbelt
+    /// A failed attempt is never repeated; a partly initialized seatbelt
     /// cannot be rolled back.
     pub fn initialize(&mut self, args: &MainArgs) -> Result<(), SandboxError> {
         if self.attempted {

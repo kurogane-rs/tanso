@@ -1,8 +1,7 @@
-//! Reference counted module
+//! Reference counting of CEF types.
 //!
-//! Many cef types are reference counted, this module is the building block to create them. Users
-//! typically don't need to uses these types, the `update-bindings` tool generates all the code
-//! which should ever call them.
+//! Many CEF types are reference counted. This module holds their building blocks. Users rarely
+//! need these types; only the code `update-bindings` generates should call them.
 
 use std::{
     fmt::Debug,
@@ -14,40 +13,38 @@ use std::{
 
 use tanso_sys::cef_base_ref_counted_t;
 
-/// Reference counted trait for types has [`cef_base_ref_counted_t`].
+/// Reference counting of types built on [`cef_base_ref_counted_t`].
 pub trait Rc {
-    /// Increase the reference count by 1.
+    /// Increases the reference count by 1.
     ///
     /// # Safety
     ///
-    /// Calling this method when you need to manually handle the reference count.
-    /// Otherwise, these methods shouldn't be called externally in most cases.
+    /// The caller must manage the reference count by hand; most code never calls this.
     unsafe fn add_ref(&self) {
         self.as_base().add_ref();
     }
 
-    /// Decrease reference count by 1 and release the value if the count meets 0.
-    /// Reuturn `True` if it is released.
+    /// Decreases the reference count by 1 and releases the value when the count reaches 0.
+    /// Returns whether the value was released.
     ///
     /// # Safety
     ///
-    /// Calling this method when you need to manually handle the reference count.
-    /// Otherwise, these methods shouldn't be called externally in most cases.
+    /// As for [`Rc::add_ref`].
     unsafe fn release(&self) -> bool {
         self.as_base().release()
     }
 
-    /// `True` if the reference count is exactly 1.
+    /// Returns whether the reference count is exactly 1.
     fn has_one_ref(&self) -> bool {
         self.as_base().has_one_ref()
     }
 
-    /// `True` if the reference count is larger than 0.
+    /// Returns whether the reference count is above 0.
     fn has_at_least_one_ref(&self) -> bool {
         self.as_base().has_at_least_one_ref()
     }
 
-    /// Get the reference of [cef_base_ref_counted_t].
+    /// Base of the value as a [cef_base_ref_counted_t].
     fn as_base(&self) -> &cef_base_ref_counted_t;
 }
 
@@ -107,14 +104,13 @@ impl<T> ConvertParam<*mut T> for &RefGuard<T>
 where
     T: Sized + Rc,
 {
-    /// Access the [RefGuard] and return the raw pointer without decreasing the reference count.
+    /// Returns the [RefGuard] as its raw pointer without decreasing the reference count.
     ///
     /// # Safety
     ///
-    /// This should be used when you need to pass wrapper type to the FFI function as **parameter**, and it is **not**
-    /// the `self` type (usually the first parameter). This means we pass the ownership of the
-    /// value to the function call. Using this method elsewehre may cause incorrect reference count
-    /// and memory safety issues.
+    /// The pointer must go to an FFI function as a **parameter** that is **not** `self` (usually
+    /// the first parameter); the call takes ownership of the value. Any other use may break the
+    /// reference count and memory safety.
     fn into_raw(self) -> *mut T {
         unsafe { self.into_raw() }
     }
@@ -216,7 +212,7 @@ where
     }
 }
 
-/// A smart pointer for types from cef library.
+/// Smart pointer to a value of a CEF type.
 pub struct RefGuard<T: Rc> {
     object: *mut T,
 }
@@ -229,26 +225,24 @@ impl<T: Debug + Rc> Debug for RefGuard<T> {
 }
 
 impl<T: Rc> RefGuard<T> {
-    /// Create [RefGuard] from a raw C pointer.
+    /// [RefGuard] adopting the reference of a raw C pointer.
     ///
     /// # Safety
     ///
-    /// This should be used to get the **return value** of the FFI function. This means we get the
-    /// ownership of the value. The reference count of the return value is already increased when
-    /// you get it. So we don't need to increase it again manually. Using this method elsewhere may
-    /// cause incorrect reference count and memory safety issues.
+    /// `ptr` must be the **return value** of an FFI function. The guard takes ownership of the
+    /// value; its reference count already counts the guard. Any other use may break the reference
+    /// count and memory safety.
     pub unsafe fn from_raw(ptr: *mut T) -> RefGuard<T> {
         RefGuard { object: ptr }
     }
 
-    /// Create [RefGuard] from a raw C pointer and increase a reference count. This should be used
-    /// when you want to copy the value and create another wrapper type.
+    /// [RefGuard] over a raw C pointer holding a reference of its own. Use it to copy the value
+    /// into another wrapper.
     ///
     /// # Safety
     ///
-    /// THis should be used when you want to manually increase the reference count upon getting the
-    /// raw pointer. Using this method elsewhere may cause incorrect reference count and memory
-    /// safety issues.
+    /// `ptr` must be a raw pointer that needs an added reference on receipt. Any other use may
+    /// break the reference count and memory safety.
     pub unsafe fn from_raw_add_ref(ptr: *mut T) -> RefGuard<T> {
         let guard = RefGuard { object: ptr };
 
@@ -257,24 +251,22 @@ impl<T: Rc> RefGuard<T> {
         guard
     }
 
-    // Get the raw pointer of [RefGuard].
-    //
+    /// Raw pointer the [RefGuard] holds.
+    ///
     /// # Safety
     ///
-    /// This should be used when you need to pass wrapper type to the FFI function as **parameter**, and it **is**
-    /// the `self` type (usually the first parameter). This means we pass the ownership of the
-    /// value to the function call. Using this method elsewhere may cause incorrect reference count
-    /// and memory safety issues.
+    /// The pointer must go to an FFI function as the **parameter** that **is** `self` (usually
+    /// the first parameter); the call takes ownership of the value. Any other use may break the
+    /// reference count and memory safety.
     pub unsafe fn into_raw(&self) -> *mut T {
         self.object
     }
 
-    /// Convert the value to another value that is also reference counted.
+    /// Returns the value as the reference-counted type `U`.
     ///
     /// # Safety
     ///
-    /// This should be used when the type has type `U` as its base type. Using this method
-    /// elsewhere may cause memory safety issues.
+    /// `U` must be the base type of the value's type. Any other `U` may break memory safety.
     pub unsafe fn convert<U: Rc>(&self) -> RefGuard<U> {
         RefGuard::from_raw_add_ref(self.into_raw().cast())
     }
@@ -307,13 +299,15 @@ impl<T: Rc> Drop for RefGuard<T> {
     }
 }
 
-/// There are some types require users to implement one their own in Rust and then create a raw type around it to
-/// pass to sys level api. This is the wrapper type for it.
+/// Raw CEF object around a Rust implementation.
+///
+/// Some CEF types are implemented by users in Rust and reach the sys-level API as a raw type
+/// around that implementation.
 #[repr(C)]
 pub struct RcImpl<T, I> {
-    /// Raw cef types
+    /// Raw CEF object.
     pub cef_object: T,
-    /// Rust interface of such type
+    /// Rust interface of the CEF type.
     pub interface: I,
     ref_count: AtomicUsize,
 }
@@ -342,7 +336,7 @@ impl<T, I> RcImpl<T, I> {
 }
 
 /// Defines a function for a `cef_base_ref_counted_t` slot in the calling
-/// convention of CEF's callbacks, `stdcall` on 32-bit Windows and C elsewhere
+/// convention of CEF's callbacks (`stdcall` on 32-bit Windows and C elsewhere).
 macro_rules! ref_count_callback {
     ($vis:vis fn $name:ident($this:ident: $this_ty:ty) $(-> $ret:ty)? $body:block) => {
         #[cfg(all(target_os = "windows", target_arch = "x86"))]

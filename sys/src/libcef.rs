@@ -1,10 +1,9 @@
-//! libcef, loaded when the application starts.
+//! Loads libcef when the application starts.
 //!
-//! The bindings link nothing at build time. Each function
-//! libcef exports is resolved by name when [`load_libcef`] opens the library,
-//! so building needs no CEF distribution and the application decides which
-//! CEF it runs. The library must be the CEF build the bindings were generated
-//! from, which loading checks.
+//! The bindings link nothing at build time. Each function libcef exports
+//! resolves by name when [`load_libcef`] opens the library. Building needs no
+//! CEF distribution and the application decides which CEF it runs. Loading
+//! checks that the library is the CEF build the bindings were generated from.
 
 use std::{
     ffi::CStr,
@@ -15,18 +14,18 @@ use std::{
 
 use crate::LibcefFunctions;
 
-/// The library's file name in a CEF distribution's root.
+/// Windows file name of libcef in a CEF distribution's root.
 #[cfg(target_os = "windows")]
 pub const LIBCEF_FILE: &str = "libcef.dll";
-/// The library's file name in a CEF distribution's root.
+/// Linux file name of libcef in a CEF distribution's root.
 #[cfg(target_os = "linux")]
 pub const LIBCEF_FILE: &str = "libcef.so";
-/// The library's path in a CEF distribution's root, or in an application
+/// macOS path of libcef in a CEF distribution's root or in an application
 /// bundle's `Contents/Frameworks`.
 #[cfg(target_os = "macos")]
 pub const LIBCEF_FILE: &str = "Chromium Embedded Framework.framework/Chromium Embedded Framework";
 
-/// libcef, opened once and never closed (CEF cannot be unloaded)
+/// libcef opened once and never closed (CEF cannot be unloaded).
 pub struct Library(libloading::Library);
 
 impl Library {
@@ -53,14 +52,14 @@ pub enum LoadError {
         path: PathBuf,
         source: libloading::Error,
     },
-    /// The library lacks a function the bindings call, so it is not the CEF
+    /// The library lacks a function the bindings call; it is not the CEF
     /// they were generated for.
     Symbol {
         name: String,
         source: libloading::Error,
     },
-    /// The library at `path` is another CEF build, commit `found` rather
-    /// than `expected`, the `CEF_VERSION` the bindings were generated from.
+    /// The library at `path` is CEF commit `found` rather than `expected`
+    /// (the `CEF_VERSION` the bindings were generated from).
     VersionMismatch {
         path: PathBuf,
         found: String,
@@ -112,30 +111,31 @@ impl std::error::Error for LoadError {
 struct Loaded {
     path: PathBuf,
     functions: LibcefFunctions,
-    // Keeps the functions' code mapped; never dropped, as the static holds it
+    // Keeps the functions' code mapped; the static holds it and never drops it
     _library: Library,
 }
 
 static LOADED: OnceLock<Loaded> = OnceLock::new();
 static LOADING: Mutex<()> = Mutex::new(());
 
-/// Loads libcef from `path` (`libcef.dll`, `libcef.so`, the framework's binary
-/// on macOS, see [`crate::find_cef_dir`]) and resolves the functions it
-/// exports.
+/// Loads libcef from `path` and resolves the functions it exports.
 ///
-/// Comes before any other call into CEF. Fixes the process's CEF API version
-/// to the bindings' (`CEF_API_VERSION_LAST`), as the first `cef_api_hash`
-/// call does, and refuses a library that is not the CEF build the bindings
-/// were generated from. Loading the same path again does nothing; another
-/// path once one is loaded is an error, since a process runs one CEF.
+/// `path` names `libcef.dll`, `libcef.so` or the macOS framework's binary
+/// (see [`crate::find_cef_dir`]). Loading comes before any other call into
+/// CEF. It fixes the process's CEF API version to the bindings'
+/// (`CEF_API_VERSION_LAST`) as the first `cef_api_hash` call does. It refuses
+/// a library that is not the CEF build the bindings were generated from.
+/// Loading the same path again does nothing. Another path once one is loaded
+/// is an error; a process runs one CEF.
 ///
-/// On macOS a framework dyld mapped at launch, as an application that links
-/// it at launch has, counts as loaded. Loading takes that image when it is the
-/// file `path` names and refuses any other.
+/// On macOS a framework dyld mapped at launch counts as loaded (an
+/// application that links it at launch has one). Loading takes that image
+/// when it is the file `path` names and refuses any other.
 ///
 /// # Safety
 ///
-/// Opening the library runs its initializers.
+/// `path` must name a library whose initializers are safe to run; opening it
+/// runs them.
 pub unsafe fn load_libcef(path: &Path) -> Result<(), LoadError> {
     let _loading = LOADING.lock().unwrap_or_else(PoisonError::into_inner);
 
@@ -152,7 +152,7 @@ pub unsafe fn load_libcef(path: &Path) -> Result<(), LoadError> {
     let library = unsafe { open(path) }?;
     let functions = LibcefFunctions::resolve(&library)?;
     if let Err(found) = unsafe { check_build(&functions) } {
-        // Its initializers ran, so it stays mapped rather than being unloaded
+        // Its initializers ran; it stays mapped rather than being unloaded
         std::mem::forget(library);
         return Err(LoadError::VersionMismatch {
             path: path.to_owned(),
@@ -170,13 +170,13 @@ pub unsafe fn load_libcef(path: &Path) -> Result<(), LoadError> {
 }
 
 /// Fixes the API version and compares the library's commit with the one in
-/// `CEF_VERSION`, returning the library's commit when they differ.
+/// `CEF_VERSION`. Returns the library's commit as the error when they differ.
 ///
 /// # Safety
 ///
-/// `functions` are a loaded libcef's.
+/// `functions` must be a loaded libcef's.
 unsafe fn check_build(functions: &LibcefFunctions) -> Result<(), String> {
-    // Only the first call's version counts, for the whole process
+    // Only the first call's version counts for the whole process
     unsafe { (functions.cef_api_hash)(crate::CEF_API_VERSION_LAST, 0) };
 
     // Entry 2 is the library's CEF_COMMIT_HASH
@@ -197,8 +197,8 @@ unsafe fn check_build(functions: &LibcefFunctions) -> Result<(), String> {
     }
 }
 
-/// `CEF_VERSION` of the bindings, such as
-/// `154.0.33+ga03e714+chromium-154.0.8037.94`.
+/// Returns the `CEF_VERSION` of the bindings
+/// (`154.0.33+ga03e714+chromium-154.0.8037.94` for example).
 fn bindings_version() -> &'static str {
     CStr::from_bytes_with_nul(crate::CEF_VERSION)
         .ok()
@@ -206,8 +206,8 @@ fn bindings_version() -> &'static str {
         .unwrap_or_default()
 }
 
-/// The abbreviated commit in `CEF_VERSION`, `a03e714` in
-/// `154.0.33+ga03e714+chromium-154.0.8037.94`.
+/// Returns the abbreviated commit in `CEF_VERSION` (`a03e714` in
+/// `154.0.33+ga03e714+chromium-154.0.8037.94`).
 fn bindings_commit() -> &'static str {
     bindings_version()
         .split('+')
@@ -216,7 +216,8 @@ fn bindings_commit() -> &'static str {
         .unwrap_or_default()
 }
 
-/// The libcef this process loaded, once [`load_libcef`] has.
+/// Returns the path of the libcef this process loaded once [`load_libcef`]
+/// has.
 pub fn libcef_path() -> Option<&'static Path> {
     LOADED.get().map(|loaded| loaded.path.as_path())
 }
@@ -234,7 +235,7 @@ fn not_loaded() -> ! {
     panic!("libcef is not loaded; call tanso_sys::load_libcef before any other CEF function")
 }
 
-/// The error for a library at `path` that would not open.
+/// Returns the error for a library at `path` that would not open.
 fn open_failed(path: &Path) -> impl FnOnce(libloading::Error) -> LoadError + '_ {
     move |source| LoadError::Open {
         path: path.to_owned(),
@@ -246,7 +247,7 @@ fn open_failed(path: &Path) -> impl FnOnce(libloading::Error) -> LoadError + '_ 
 unsafe fn open(path: &Path) -> Result<Library, LoadError> {
     use libloading::os::windows;
 
-    // libcef's own DLLs (chrome_elf.dll and the rest) load from its directory
+    // Load libcef's own DLLs (chrome_elf.dll and the rest) from its directory
     unsafe { windows::Library::load_with_flags(path, windows::LOAD_WITH_ALTERED_SEARCH_PATH) }
         .map(|library| Library(library.into()))
         .map_err(open_failed(path))
@@ -261,8 +262,8 @@ unsafe fn open(path: &Path) -> Result<Library, LoadError> {
         .map_err(open_failed(path))
 }
 
-/// Opens the framework at `path`, or the image of it dyld mapped at launch.
-/// A framework dyld mapped from another file is an error, as the process
+/// Opens the framework at `path` or the image of it dyld mapped at launch.
+/// A framework dyld mapped from another file is an error; the process
 /// already runs that CEF.
 #[cfg(target_os = "macos")]
 unsafe fn open(path: &Path) -> Result<Library, LoadError> {
@@ -280,7 +281,7 @@ unsafe fn open(path: &Path) -> Result<Library, LoadError> {
         None => path,
     };
 
-    // Lazily bound, as CEF's own framework loader opens it
+    // Lazily bound the way CEF's own framework loader opens it
     unsafe { unix::Library::open(Some(file), unix::RTLD_LAZY | unix::RTLD_LOCAL) }
         .map(|library| Library(library.into()))
         .map_err(open_failed(path))
@@ -301,13 +302,14 @@ mod macos {
         fn _dyld_get_image_name(image_index: u32) -> *const c_char;
     }
 
-    /// The CEF framework dyld has mapped into the process, as it does at
-    /// launch for an executable that links it.
+    /// Returns the CEF framework dyld has mapped into the process (as it does
+    /// at launch for an executable that links it).
     pub(super) fn mapped_framework() -> Option<PathBuf> {
-        // SAFETY: reads the length of dyld's image list
+        // SAFETY: `_dyld_image_count` has no preconditions
         let count = unsafe { _dyld_image_count() };
         let images = (0..count).filter_map(|index| {
-            // SAFETY: an index past the list's end, as after an unload, gives null
+            // SAFETY: any index is valid; one past the list's end (after an
+            // unload for example) gives null
             let name = unsafe { _dyld_get_image_name(index) };
             (!name.is_null()).then(|| {
                 // SAFETY: an image's name is a C string that lives as the image does
@@ -319,15 +321,15 @@ mod macos {
         framework_image(images)
     }
 
-    /// The first of `images` that is a CEF framework's binary.
+    /// Returns the first of `images` that is a CEF framework's binary.
     pub(super) fn framework_image(images: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
         images
             .into_iter()
             .find(|image| image.ends_with(LIBCEF_FILE))
     }
 
-    /// Whether `a` and `b` name one file, through whatever links or `..`
-    /// either path takes.
+    /// Returns whether `a` and `b` name one file through whatever links or
+    /// `..` either path takes.
     pub(super) fn same_file(a: &Path, b: &Path) -> bool {
         match (std::fs::metadata(a), std::fs::metadata(b)) {
             (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),

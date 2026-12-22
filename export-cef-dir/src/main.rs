@@ -31,7 +31,7 @@ struct Args {
     force: bool,
     #[arg(short, long)]
     save_archive: bool,
-    /// Take the distribution from the `cef-binary` package of `nixpkgs`
+    /// Take the distribution from the `cef-binary` package of `nixpkgs`.
     #[arg(short, long)]
     nix: bool,
     #[arg(short, long, default_value = DEFAULT_TARGET)]
@@ -42,8 +42,8 @@ struct Args {
     mirror_url: String,
     #[arg(short, long)]
     archive: Option<String>,
-    /// The directory to export to; without one, the distribution goes into
-    /// tanso's shared installation
+    /// Directory to export to. Without one the distribution goes into tanso's
+    /// shared installation.
     output: Option<String>,
 }
 
@@ -148,8 +148,8 @@ fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Installs the distribution into tanso's shared installation, where an
-/// application started without `CEF_PATH` finds it (`tanso_sys::find_cef_dir`).
+/// Installs the distribution into tanso's shared installation. An application
+/// started without `CEF_PATH` finds it there (`tanso_sys::find_cef_dir`).
 fn install(args: &Args) -> anyhow::Result<()> {
     anyhow::ensure!(
         !args.nix && args.archive.is_none(),

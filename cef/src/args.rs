@@ -6,17 +6,17 @@ use crate::*;
 #[cfg_attr(target_os = "windows", derive(Clone))]
 #[derive(Default)]
 pub struct Args {
-    /// Arguments `main_args` points into, when this owns them.
+    /// Arguments `main_args` points into when `Args` owns them.
     #[cfg(not(target_os = "windows"))]
     owned: Option<OwnedArgv>,
     main_args: MainArgs,
 }
 
-/// Arguments as C strings, with C's argv over them.
+/// Arguments as C strings with C's argv over them.
 #[cfg(not(target_os = "windows"))]
 struct OwnedArgv {
     source: Vec<CString>,
-    // Ends with a null pointer, which argc does not count
+    // Ends with a null pointer argc does not count
     _argv: Vec<*const c_char>,
 }
 
@@ -40,7 +40,7 @@ impl Args {
         Self::from_source(std::env::args_os().map(c_string).collect())
     }
 
-    /// Returns arguments that own `source`, with C's argv over them.
+    /// Arguments owning `source` with C's argv over them.
     #[cfg(not(target_os = "windows"))]
     fn from_source(source: Vec<CString>) -> Self {
         let mut argv = source
@@ -73,8 +73,8 @@ impl Args {
         Some(cmd_line)
     }
 
-    /// Returns the process's command line as Windows holds it, which CEF
-    /// parses itself, quoting included.
+    /// Returns the process's command line as Windows holds it for CEF to
+    /// parse itself (quoting included).
     #[cfg(target_os = "windows")]
     pub fn as_cmd_line(&self) -> Option<CommandLine> {
         // SAFETY: the process's command line is a NUL-terminated string that
@@ -88,8 +88,8 @@ impl Args {
     }
 }
 
-/// Returns a CEF command line parsed from `command_line`, UTF-16 as Windows
-/// keeps it.
+/// Returns a CEF command line parsed from `command_line` (UTF-16 as Windows
+/// keeps it).
 #[cfg(target_os = "windows")]
 fn cmd_line_from_utf16(command_line: &[u16]) -> Option<CommandLine> {
     let cmd_line = command_line_create()?;
@@ -97,7 +97,7 @@ fn cmd_line_from_utf16(command_line: &[u16]) -> Option<CommandLine> {
     Some(cmd_line)
 }
 
-/// Returns an OS argument as a C string, its bytes unchanged.
+/// Returns `arg` as a C string with its bytes unchanged.
 #[cfg(not(target_os = "windows"))]
 fn c_string(arg: OsString) -> CString {
     use std::os::unix::ffi::OsStringExt;
@@ -162,7 +162,7 @@ mod tests {
     fn an_unpaired_surrogate_reaches_cef() {
         load_libcef();
 
-        // `app.exe x` and a lone surrogate, which `std::env::args` refuses
+        // `app.exe x` and a lone surrogate `std::env::args` refuses
         let mut command_line: Vec<u16> = "app.exe x".encode_utf16().collect();
         command_line.push(0xd800);
         assert!(cmd_line_from_utf16(&command_line).is_some());

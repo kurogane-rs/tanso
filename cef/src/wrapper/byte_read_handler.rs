@@ -1,4 +1,4 @@
-//! Thread safe implementation of the [ReadHandler] type for reading an in-memory array of bytes.
+//! Thread-safe [ReadHandler] reading an in-memory array of bytes.
 use crate::*;
 use std::sync::{Arc, Mutex};
 

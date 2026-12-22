@@ -1,7 +1,7 @@
 //! Frames of off-screen (windowless) rendering.
 //!
 //! CEF lends a frame for one paint callback. `RenderHandler::on_paint`'s
-//! pixels are a slice borrowed for the call, so they cannot be kept:
+//! pixels are a slice borrowed for the call. They cannot be kept:
 //!
 //! ```compile_fail
 //! # use std::cell::RefCell;
@@ -62,7 +62,7 @@
 //! }
 //! ```
 //!
-//! An accelerated frame's GPU handles are lent the same way: CEF returns
+//! An accelerated frame's GPU handles are lent the same way. CEF returns
 //! them to its pool when `on_accelerated_paint` returns. The accessors below
 //! borrow them from the [`AcceleratedPaintInfo`] for as long as it is
 //! borrowed; their callers vouch that it is the one CEF passed to the
@@ -72,17 +72,17 @@ use crate::AcceleratedPaintInfo;
 
 #[cfg(target_os = "windows")]
 impl AcceleratedPaintInfo {
-    /// The frame's shared D3D11 texture, an NT handle without a keyed mutex.
-    /// None when CEF passed none.
+    /// Shared D3D11 texture of the frame as an NT handle without a keyed
+    /// mutex. None when CEF passed none.
     ///
     /// # Safety
     ///
-    /// `self` is the info CEF passed to the running `on_accelerated_paint`.
-    /// CEF closes the handle when that callback returns.
+    /// `self` must be the info CEF passed to the running
+    /// `on_accelerated_paint`. CEF closes the handle when that callback returns.
     pub unsafe fn shared_texture(&self) -> Option<std::os::windows::io::BorrowedHandle<'_>> {
         let handle = self.shared_texture_handle;
-        // SAFETY: the caller's promise; the handle is open for the callback,
-        // which outlasts the borrow of `self`
+        // SAFETY: the caller's promise; the handle is open for the callback and
+        // the callback outlasts the borrow of `self`
         (!handle.is_null())
             .then(|| unsafe { std::os::windows::io::BorrowedHandle::borrow_raw(handle) })
     }
@@ -90,12 +90,13 @@ impl AcceleratedPaintInfo {
 
 #[cfg(target_os = "macos")]
 impl AcceleratedPaintInfo {
-    /// The frame's IOSurface. None when CEF passed none.
+    /// IOSurface of the frame. None when CEF passed none.
     ///
     /// # Safety
     ///
-    /// `self` is the info CEF passed to the running `on_accelerated_paint`.
-    /// CEF hands the surface back to its pool when that callback returns.
+    /// `self` must be the info CEF passed to the running
+    /// `on_accelerated_paint`. CEF hands the surface back to its pool when that
+    /// callback returns.
     pub unsafe fn io_surface(&self) -> Option<BorrowedIoSurface<'_>> {
         std::ptr::NonNull::new(self.shared_texture_io_surface).map(|surface| BorrowedIoSurface {
             surface,
@@ -114,7 +115,7 @@ pub struct BorrowedIoSurface<'a> {
 
 #[cfg(target_os = "macos")]
 impl BorrowedIoSurface<'_> {
-    /// The `IOSurfaceRef`, not retained.
+    /// Unretained `IOSurfaceRef`.
     pub fn as_ptr(&self) -> *mut std::os::raw::c_void {
         self.surface.as_ptr()
     }
@@ -122,7 +123,7 @@ impl BorrowedIoSurface<'_> {
 
 #[cfg(target_os = "linux")]
 impl AcceleratedPaintInfo {
-    /// The planes of the frame's dmabuf, as many as CEF filled.
+    /// Planes of the frame's dmabuf that CEF filled.
     pub fn planes(&self) -> &[crate::AcceleratedPaintNativePixmapPlaneInfo] {
         let count = usize::try_from(self.plane_count)
             .unwrap_or_default()
@@ -133,16 +134,16 @@ impl AcceleratedPaintInfo {
 
 #[cfg(target_os = "linux")]
 impl crate::AcceleratedPaintNativePixmapPlaneInfo {
-    /// The plane's dmabuf file descriptor. None when CEF passed none.
+    /// Dmabuf file descriptor of the plane. None when CEF passed none.
     ///
     /// # Safety
     ///
-    /// The plane belongs to the info CEF passed to the running
+    /// The plane must belong to the info CEF passed to the running
     /// `on_accelerated_paint`. CEF closes the descriptor when that callback
     /// returns; duplicate it to keep it.
     pub unsafe fn fd(&self) -> Option<std::os::fd::BorrowedFd<'_>> {
         // SAFETY: the caller's promise; the descriptor is open for the
-        // callback, which outlasts the borrow of `self`
+        // callback and the callback outlasts the borrow of `self`
         (self.fd >= 0).then(|| unsafe { std::os::fd::BorrowedFd::borrow_raw(self.fd) })
     }
 }
