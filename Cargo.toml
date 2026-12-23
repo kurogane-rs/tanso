@@ -24,7 +24,7 @@ repository = "https://github.com/kurogane-rs/tanso"
 
 [workspace.dependencies]
 tanso-sys = { version = "=156.0.0", path = "sys" }
-tanso-download = { version = "4.0", path = "download-cef" }
+tanso-download = { version = "4.1", path = "download-cef" }
 
 anyhow = "1"
 bindgen = "0.73"
