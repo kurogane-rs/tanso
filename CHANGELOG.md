@@ -2,7 +2,7 @@
 
 All notable changes to tanso are recorded here, from the fork from cef-rs on. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are `<CEF major>.<minor>.<patch>+<CEF version>`; the minor moves with a breaking change. Each entry names its commits.
 
-## [156.0.0+156.0.35] - 2026-12-23
+## [156.0.0+156.0.35] - 2026-12-24
 
 ### Changed
 
@@ -23,6 +23,7 @@ All notable changes to tanso are recorded here, from the fork from cef-rs on. Th
 ### Fixed
 
 - Resource providers with equal priority keep the order they were added (`56a7b9f`).
+- `tanso-download` accepts CEF's build index past 10 MiB. The index outgrew `ureq`'s default limit, which failed every CEF download with `ureq` 3.5.2 or later (`c63cc7d`).
 
 ### Removed
 
