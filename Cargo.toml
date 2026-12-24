@@ -43,5 +43,5 @@ thiserror = "2"
 toml_edit = "0.25"
 
 [workspace.dependencies.windows-sys]
-version = "0.61"
+version = "0.101"
 features = ["Win32_System_Environment", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"]
