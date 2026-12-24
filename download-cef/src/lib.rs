@@ -290,11 +290,17 @@ pub struct CefIndex {
     pub platforms: HashMap<String, CefPlatform>,
 }
 
+/// Largest index accepted. CEF's grows with every build and is past ureq's
+/// default limit of 10 MiB.
+const MAX_INDEX_SIZE: u64 = 64 * 1024 * 1024;
+
 impl CefIndex {
     pub fn download(url: &str) -> Result<Self> {
         Ok(ureq::get(&format!("{url}/index.json"))
             .call()?
             .into_body()
+            .into_with_config()
+            .limit(MAX_INDEX_SIZE)
             .read_json()?)
     }
 

@@ -75,12 +75,12 @@ jobs:
         if: steps.cache-cef.outputs.cache-hit != 'true'
         run: cargo run -p export-cef-dir -- --target i686-pc-windows-msvc "$env:USERPROFILE/.local/share/cef-x86"
 
-      # Windows asks to elevate a 32-bit executable named like an installer,
-      # which update-bindings' test binary is; the generator runs on the host
+      # The crates an application loads CEF through. The tools run on the host,
+      # and their TLS library needs NASM to build for this target
       - name: Run tests
         run: |
           $env:CEF_PATH = "$env:USERPROFILE/.local/share/cef-x86"
-          cargo test --verbose --target i686-pc-windows-msvc --workspace --exclude update-bindings
+          cargo test --verbose --target i686-pc-windows-msvc -p tanso -p tanso-sys -p tanso-build
 
   cross-compile-windows:
     runs-on: ubuntu-latest
