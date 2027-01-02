@@ -1,4 +1,4 @@
-# CEF's C++ annotations of CEF 156.0.35+gee5e2fa+chromium-156.0.8078.149, read by update-bindings --annotations.
+# CEF's C++ annotations of CEF 158.0.7+g8900448+chromium-158.0.8127.108, read by update-bindings --annotations.
 # Each line: the C struct of a method (- for a global function), the C function,
 # pure for a client method without a default (else -), the parameters never null.
 - cef_add_cross_origin_whitelist_entry - source_origin target_protocol
@@ -49,6 +49,10 @@
 - cef_initialize - args settings
 - cef_is_cert_status_error -
 - cef_is_rtl -
+- cef_keyboard_input_event_from_mac_event - event
+- cef_keyboard_input_event_from_mac_event_ex - event
+- cef_keyboard_input_event_from_windows_message - event
+- cef_keyboard_input_event_from_windows_message_ex - event keyboard_state
 - cef_label_button_create - delegate
 - cef_launch_process - command_line
 - cef_list_value_create -
@@ -56,6 +60,7 @@
 - cef_media_router_get_global -
 - cef_menu_button_create - delegate
 - cef_menu_model_create - delegate
+- cef_non_printable_dom_key_from_xkeysym -
 - cef_now_from_system_trace_time -
 - cef_panel_create -
 - cef_parse_json - json_string
@@ -125,6 +130,7 @@
 - cef_value_create -
 - cef_waitable_event_create -
 - cef_window_create_top_level -
+- cef_windows_key_code_from_dom_code_and_key -
 - cef_write_json - node
 - cef_xml_reader_create - URI stream
 - cef_zip_directory - dest_file src_dir
@@ -204,11 +210,15 @@ cef_browser_host_t run_file_dialog - callback
 cef_browser_host_t send_capture_lost_event -
 cef_browser_host_t send_dev_tools_message -
 cef_browser_host_t send_external_begin_frame -
+cef_browser_host_t send_gesture_event - event
 cef_browser_host_t send_key_event - event
+cef_browser_host_t send_keyboard_event - event
 cef_browser_host_t send_mouse_click_event - event
+cef_browser_host_t send_mouse_event - event
 cef_browser_host_t send_mouse_move_event - event
 cef_browser_host_t send_mouse_wheel_event - event
 cef_browser_host_t send_touch_event - event
+cef_browser_host_t send_wheel_event - event
 cef_browser_host_t set_accessibility_state -
 cef_browser_host_t set_audio_muted -
 cef_browser_host_t set_auto_resize_enabled - max_size min_size
@@ -285,6 +295,7 @@ cef_client_t get_drag_handler -
 cef_client_t get_find_handler -
 cef_client_t get_focus_handler -
 cef_client_t get_frame_handler -
+cef_client_t get_input_handler -
 cef_client_t get_jsdialog_handler -
 cef_client_t get_keyboard_handler -
 cef_client_t get_life_span_handler -
@@ -569,6 +580,10 @@ cef_image_t has_representation -
 cef_image_t is_empty -
 cef_image_t is_same - that
 cef_image_t remove_representation -
+cef_input_handler_t on_keyboard_event - browser context event
+cef_input_handler_t on_pre_gesture_event - browser event
+cef_input_handler_t on_pre_keyboard_event - browser context event is_keyboard_shortcut
+cef_input_handler_t on_pre_mouse_event - browser event
 cef_jsdialog_callback_t cont -
 cef_jsdialog_handler_t on_before_unload_dialog - browser callback
 cef_jsdialog_handler_t on_dialog_closed - browser
@@ -1039,6 +1054,7 @@ cef_task_runner_t post_task - task
 cef_task_t execute pure
 cef_textfield_delegate_t on_after_user_action - textfield
 cef_textfield_delegate_t on_key_event - event textfield
+cef_textfield_delegate_t on_keyboard_event - event textfield
 cef_textfield_t append_text - text
 cef_textfield_t apply_text_color - range
 cef_textfield_t apply_text_style - range
@@ -1284,6 +1300,7 @@ cef_window_delegate_t is_frameless - window
 cef_window_delegate_t is_window_modal_dialog - window
 cef_window_delegate_t on_accelerator - window
 cef_window_delegate_t on_key_event - event window
+cef_window_delegate_t on_keyboard_event - event window
 cef_window_delegate_t on_theme_colors_changed - window
 cef_window_delegate_t on_window_activation_changed - window
 cef_window_delegate_t on_window_bounds_changed - new_bounds window
